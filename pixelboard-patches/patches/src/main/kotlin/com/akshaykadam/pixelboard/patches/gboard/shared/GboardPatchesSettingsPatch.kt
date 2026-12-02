@@ -16,21 +16,27 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 
 import com.akshaykadam.pixelboard.patches.gboard.features.emoji.gboardCandidateEmojiVibrancyPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.emoji.gboardEmojiSearchFallbackPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardSyncPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardHistorySliderPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardRecentLimitPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardTextLimitPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.addPinTips
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardRetentionTextPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardDefaultRetentionPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.spellchecker.gboardSpellCheckerChipsPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.accessibility.gboardFeaturesMenuAccessibilityPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.rambler.gboardRamblerDictationPromptFixPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.rambler.gboardRamblerLocaleScriptFixPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.rambler.gboardRamblerMinimizeKeyPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.keyboard.gboardKeyboardSymbolKeyLabelPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.keyboard.gboardExpressiveLookPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardClearAllPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.keyboard.gboardKeyboardHapticPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.keyboard.gboardKeyboardSelectionCapsPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.keyboard.gboardKeyboardPopupGuardPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.launchericon.gboardLauncherIconVisibilityPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.language.gboardLanguageCycleDedupePatch
 
 internal val gboardPatchesSettingsPatch = resourcePatch(
     description = "Add Patches entry to the bottom of Gboard settings."
@@ -40,20 +46,26 @@ internal val gboardPatchesSettingsPatch = resourcePatch(
     dependsOn(
         gboardPatchesExtensionCarrierPatch,
         gboardCandidateEmojiVibrancyPatch,
+        gboardEmojiSearchFallbackPatch,
         gboardClipboardSyncPatch,
         gboardClipboardHistorySliderPatch,
         gboardClipboardRecentLimitPatch,
+        gboardClipboardTextLimitPatch,
         gboardClipboardRetentionTextPatch,
         gboardClipboardDefaultRetentionPatch,
         gboardSpellCheckerChipsPatch,
         gboardFeaturesMenuAccessibilityPatch,
         gboardRamblerDictationPromptFixPatch,
+        gboardRamblerLocaleScriptFixPatch,
         gboardRamblerMinimizeKeyPatch,
         gboardKeyboardSymbolKeyLabelPatch,
         gboardExpressiveLookPatch,
         gboardClipboardClearAllPatch,
         gboardKeyboardHapticPatch,
+        gboardKeyboardSelectionCapsPatch,
+        gboardKeyboardPopupGuardPatch,
         gboardLauncherIconVisibilityPatch,
+        gboardLanguageCycleDedupePatch,
     )
 
     finalize {
@@ -333,6 +345,11 @@ internal fun applyPixelboardBranding(
 ) {
     val manifest = manifestDocument.documentElement
     val application = manifest.childElements("application").firstOrNull() ?: return
+
+    val launcherActivity = application.childElements("activity").firstOrNull {
+        it.androidAttribute("name") == "com.google.android.libraries.inputmethod.launcher.LauncherActivity"
+    }
+    launcherActivity?.setAndroidAttribute("enabled", "false")
 
     val settingsActivity = application.childElements("activity").firstOrNull {
         it.androidAttribute("name") == GBOARD_SETTINGS_ACTIVITY_CLASS
