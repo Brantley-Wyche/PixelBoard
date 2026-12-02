@@ -6,7 +6,12 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.text.TextPaint;
+import android.view.MotionEvent;
+import android.view.View;
 import android.widget.TextView;
+import java.util.Collections;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -14,6 +19,12 @@ import org.robolectric.RuntimeEnvironment;
 
 @RunWith(RobolectricTestRunner.class)
 public class GboardCandidateEmojiRuntimeTest {
+
+    @Before
+    @After
+    public void tearDown() {
+        GboardCandidateEmojiRuntime.resetStateForTest();
+    }
 
     @Test
     public void testContainsEmoji_emptyAndNull() {
@@ -82,16 +93,81 @@ public class GboardCandidateEmojiRuntimeTest {
 
     public static class TestCandidate {
         public final CharSequence a;
+        public final CandidateSource e;
         public int l;
+        public boolean g;
 
         public TestCandidate(CharSequence a, int l) {
-            this.a = a;
-            this.l = l;
+            this(a, l, false);
         }
+
+        public TestCandidate(CharSequence a, int l, boolean g) {
+            this(a, l, g, CandidateSource.RECOMMENDATION);
+        }
+
+        public TestCandidate(CharSequence a, int l, boolean g, CandidateSource source) {
+            this.a = a;
+            this.e = source;
+            this.l = l;
+            this.g = g;
+        }
+    }
+
+    enum CandidateSource {
+        RAW,
+        RECOMMENDATION
     }
 
     public static class TestHolderView {
         public int d = 3;
+    }
+
+    public static class TestTouchHolderView extends View {
+        private final View firstKey;
+
+        TestTouchHolderView(Context context) {
+            super(context);
+            firstKey = new View(context);
+        }
+
+        public View B(int slot) {
+            return slot == 0 ? firstKey : null;
+        }
+    }
+
+    @Test
+    public void candidateRefreshPreservesTheFirstKeysTouchHandler() {
+        Context context = RuntimeEnvironment.getApplication();
+        TestTouchHolderView holder = new TestTouchHolderView(context);
+        View firstKey = holder.B(0);
+        firstKey.setOnTouchListener((view, event) -> true);
+
+        GboardCandidateEmojiRuntime.reorderCandidatesForStrip(
+                holder, Collections.singletonList(new TestCandidate("teh", 0)));
+
+        MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 0, 0, 0);
+        try {
+            assertTrue(firstKey.dispatchTouchEvent(down));
+        } finally {
+            down.recycle();
+        }
+    }
+
+    @Test
+    public void onlyExplicitRawSelectionsTeachWordsAcrossRestarts() {
+        Context context = RuntimeEnvironment.getApplication();
+        TestCandidate raw = new TestCandidate("Tappble", 0, false, CandidateSource.RAW);
+        TestCandidate recommendation = new TestCandidate("Tappable", 1);
+
+        GboardCandidateEmojiRuntime.onCandidateSelected(context, raw, false);
+        GboardCandidateEmojiRuntime.onCandidateSelected(context, recommendation, true);
+        assertFalse(GboardCandidateEmojiRuntime.isWordProtected(context, "tappble"));
+        assertFalse(GboardCandidateEmojiRuntime.isWordProtected(context, "tappable"));
+
+        GboardCandidateEmojiRuntime.onCandidateSelected(context, raw, true);
+        GboardCandidateEmojiRuntime.resetStateForTest();
+
+        assertTrue(GboardCandidateEmojiRuntime.isWordProtected(context, "tappble"));
     }
 
     @Test
@@ -163,5 +239,42 @@ public class GboardCandidateEmojiRuntimeTest {
         assertEquals(2, candidates.size());
         assertEquals("😂", candidates.get(0).a.toString());
         assertEquals("🤣", candidates.get(1).a.toString());
+    }
+
+    @Test
+    public void testProtectedDictionaryWordClearsAutoCorrectionOnSuggestions() {
+        TestHolderView holderView = new TestHolderView();
+        GboardCandidateEmojiRuntime.registerProtectedWordForTest("ig");
+
+        java.util.List<TestCandidate> candidates = new java.util.ArrayList<>();
+        candidates.add(new TestCandidate("ig", 0, false));
+        candidates.add(new TestCandidate("if", 1, true));
+
+        GboardCandidateEmojiRuntime.reorderCandidatesForStrip(holderView, candidates);
+
+        assertEquals(2, candidates.size());
+        assertEquals("ig", candidates.get(0).a.toString());
+        assertFalse(candidates.get(0).g);
+
+        assertEquals("if", candidates.get(1).a.toString());
+        assertFalse(candidates.get(1).g);
+    }
+
+    @Test
+    public void testUnprotectedWordPreservesAutoCorrection() {
+        TestHolderView holderView = new TestHolderView();
+
+        java.util.List<TestCandidate> candidates = new java.util.ArrayList<>();
+        candidates.add(new TestCandidate("teh", 0, false));
+        candidates.add(new TestCandidate("the", 1, true));
+
+        GboardCandidateEmojiRuntime.reorderCandidatesForStrip(holderView, candidates);
+
+        assertEquals(2, candidates.size());
+        assertEquals("teh", candidates.get(0).a.toString());
+        assertFalse(candidates.get(0).g);
+
+        assertEquals("the", candidates.get(1).a.toString());
+        assertTrue(candidates.get(1).g);
     }
 }
