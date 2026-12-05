@@ -75,4 +75,33 @@ public final class GboardExpressiveLookSettingsTest {
         Assert.assertSame(unexpected, GboardExpressiveLookSettings.computeOverrideValue(
                 "top_rounded_keyboard", unexpected, true));
     }
+
+    @Test
+    public void expressiveMotionAndShapeSettingsDefaultAndPersist() {
+        Context context = RuntimeEnvironment.getApplication();
+        SharedPreferences preferences = GboardExpressiveLookSettings.preferences(context);
+        preferences.edit().clear().commit();
+        GboardExpressiveLookSettings.invalidateCache();
+
+        Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_KEY_PRESS_STYLE,
+                GboardExpressiveLookSettings.getKeyPressStyle(context));
+        Assert.assertTrue(GboardExpressiveLookSettings.isKeyShapeMorphEnabled(context));
+        Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_LAYOUT_TRANSITION,
+                GboardExpressiveLookSettings.getLayoutTransition(context));
+        Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_TOOLBAR_SHAPE,
+                GboardExpressiveLookSettings.getToolbarShape(context));
+        Assert.assertTrue(GboardExpressiveLookSettings.isVoiceRotationEnabled(context));
+
+        Assert.assertTrue(GboardExpressiveLookSettings.writeKeyPressStyle(preferences, "jelly"));
+        Assert.assertTrue(GboardExpressiveLookSettings.writeKeyShapeMorph(preferences, false));
+        Assert.assertTrue(GboardExpressiveLookSettings.writeLayoutTransition(preferences, "center"));
+        Assert.assertTrue(GboardExpressiveLookSettings.writeToolbarShape(preferences, "flower_6"));
+        Assert.assertTrue(GboardExpressiveLookSettings.writeVoiceRotation(preferences, false));
+
+        Assert.assertEquals("jelly", GboardExpressiveLookSettings.getKeyPressStyle(context));
+        Assert.assertFalse(GboardExpressiveLookSettings.isKeyShapeMorphEnabled(context));
+        Assert.assertEquals("center", GboardExpressiveLookSettings.getLayoutTransition(context));
+        Assert.assertEquals("flower_6", GboardExpressiveLookSettings.getToolbarShape(context));
+        Assert.assertFalse(GboardExpressiveLookSettings.isVoiceRotationEnabled(context));
+    }
 }

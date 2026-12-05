@@ -81,6 +81,9 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.VideoView;
 import com.akshaykadam.pixelboard.extension.advancedvoice.GboardAdvancedVoiceSettings;
+import com.akshaykadam.pixelboard.extension.keyboard.M3ExpressiveKeyTransitions;
+import com.akshaykadam.pixelboard.extension.keyboard.M3ExpressiveMotion;
+import com.akshaykadam.pixelboard.extension.keyboard.M3ExpressiveShapes;
 import com.akshaykadam.pixelboard.extension.rambler.GboardRamblerSettings;
 import com.akshaykadam.pixelboard.extension.writingtools.GboardAiWritingToolsSettings;
 import java.io.File;
@@ -3144,6 +3147,19 @@ public final class GboardPatchesSettingsActivity extends Activity
                 || GboardRoundedKeysSettings.readEnabled(patchesPrefs);
         boolean expressiveLookEnabled = patchesPrefs == null
                 || GboardExpressiveLookSettings.readEnabled(patchesPrefs);
+        M3ExpressiveMotion.KeyPressPreset keyPressPreset =
+                M3ExpressiveMotion.KeyPressPreset.fromId(
+                        GboardExpressiveLookSettings.readKeyPressStyle(patchesPrefs));
+        boolean keyShapeMorphEnabled = patchesPrefs == null
+                || GboardExpressiveLookSettings.readKeyShapeMorph(patchesPrefs);
+        M3ExpressiveKeyTransitions.LayoutTransitionPreset layoutTransitionPreset =
+                M3ExpressiveKeyTransitions.LayoutTransitionPreset.fromId(
+                        GboardExpressiveLookSettings.readLayoutTransition(patchesPrefs));
+        M3ExpressiveShapes.ToolbarShapePreset toolbarShapePreset =
+                M3ExpressiveShapes.ToolbarShapePreset.fromId(
+                        GboardExpressiveLookSettings.readToolbarShape(patchesPrefs));
+        boolean voiceRotationEnabled = patchesPrefs == null
+                || GboardExpressiveLookSettings.readVoiceRotation(patchesPrefs);
         boolean frequentEmojisEnabled = patchesPrefs != null
                 && GboardEmojiSettings.readFrequentEmojisEnabled(patchesPrefs);
         boolean skipDuplicateLanguagePairs = patchesPrefs != null
@@ -3232,6 +3248,82 @@ public final class GboardPatchesSettingsActivity extends Activity
                     if (patchesPrefs != null) {
                         GboardExpressiveLookSettings.writeEnabled(patchesPrefs, value);
                         renderCurrentScreenSafely();
+                    }
+                }));
+
+        uiRows.add(new GboardPatchesSettingsContract.SelectorRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_press_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_press_summary),
+                keyPressPreset.label,
+                expressiveLookEnabled,
+                () -> showChoiceDialog(
+                        GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_press_title),
+                        M3ExpressiveMotion.KeyPressPreset.allLabels(),
+                        M3ExpressiveMotion.KeyPressPreset.allIds(),
+                        keyPressPreset.id,
+                        null,
+                        null,
+                        selected -> {
+                            if (patchesPrefs != null) {
+                                GboardExpressiveLookSettings.writeKeyPressStyle(patchesPrefs, selected);
+                            }
+                        })));
+
+        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_morph_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_morph_summary),
+                expressiveLookEnabled,
+                keyShapeMorphEnabled,
+                value -> {
+                    if (patchesPrefs != null) {
+                        GboardExpressiveLookSettings.writeKeyShapeMorph(patchesPrefs, value);
+                    }
+                }));
+
+        uiRows.add(new GboardPatchesSettingsContract.SelectorRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_layout_transition_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_layout_transition_summary),
+                layoutTransitionPreset.label,
+                expressiveLookEnabled,
+                () -> showChoiceDialog(
+                        GboardSettingsText.get(context, R.string.gboard_patches_expressive_layout_transition_title),
+                        M3ExpressiveKeyTransitions.LayoutTransitionPreset.allLabels(),
+                        M3ExpressiveKeyTransitions.LayoutTransitionPreset.allIds(),
+                        layoutTransitionPreset.id,
+                        null,
+                        null,
+                        selected -> {
+                            if (patchesPrefs != null) {
+                                GboardExpressiveLookSettings.writeLayoutTransition(patchesPrefs, selected);
+                            }
+                        })));
+
+        uiRows.add(new GboardPatchesSettingsContract.SelectorRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_toolbar_shape_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_toolbar_shape_summary),
+                toolbarShapePreset.label,
+                expressiveLookEnabled,
+                () -> showChoiceDialog(
+                        GboardSettingsText.get(context, R.string.gboard_patches_expressive_toolbar_shape_title),
+                        M3ExpressiveShapes.ToolbarShapePreset.allLabels(),
+                        M3ExpressiveShapes.ToolbarShapePreset.allIds(),
+                        toolbarShapePreset.id,
+                        null,
+                        null,
+                        selected -> {
+                            if (patchesPrefs != null) {
+                                GboardExpressiveLookSettings.writeToolbarShape(patchesPrefs, selected);
+                            }
+                        })));
+
+        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_voice_rotation_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_voice_rotation_summary),
+                expressiveLookEnabled,
+                voiceRotationEnabled,
+                value -> {
+                    if (patchesPrefs != null) {
+                        GboardExpressiveLookSettings.writeVoiceRotation(patchesPrefs, value);
                     }
                 }));
 

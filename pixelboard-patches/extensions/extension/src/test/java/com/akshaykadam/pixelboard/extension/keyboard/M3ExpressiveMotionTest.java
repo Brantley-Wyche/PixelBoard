@@ -105,6 +105,44 @@ public class M3ExpressiveMotionTest {
         assertEquals(40f, GboardExpressiveLookRuntime.sunburstRadius(40f, 0.0, 0.095f), 0.001f);
     }
 
+    @Test
+    public void rolloverAndPressSettleSpringsAreCriticallyDamped() {
+        TimeInterpolator rollover = M3ExpressiveMotion.rolloverRelease();
+        TimeInterpolator pressSettle = M3ExpressiveMotion.pressSettle();
+        float prevRoll = 0f;
+        float prevPress = 0f;
+        for (int i = 1; i <= 100; i++) {
+            float t = i / 100f;
+            float r = rollover.getInterpolation(t);
+            float p = pressSettle.getInterpolation(t);
+            assertTrue("Rollover spring overshot: " + r, r <= 1.0001f);
+            assertTrue("Rollover spring moved backwards", r >= prevRoll - 0.0001f);
+            assertTrue("Press settle spring overshot: " + p, p <= 1.0001f);
+            assertTrue("Press settle spring moved backwards", p >= prevPress - 0.0001f);
+            prevRoll = r;
+            prevPress = p;
+        }
+        assertTrue(M3ExpressiveMotion.DURATION_PRESS_SETTLE_MS < M3ExpressiveMotion.DURATION_ROLLOVER_RELEASE_MS);
+        assertTrue(M3ExpressiveMotion.DURATION_ROLLOVER_RELEASE_MS < M3ExpressiveMotion.DURATION_FAST_SPATIAL_MS);
+    }
+
+    @Test
+    public void keyPressPresetsResolveSafelyAndSoftenWideKeys() {
+        assertEquals(M3ExpressiveMotion.KeyPressPreset.M3_SCALE,
+                M3ExpressiveMotion.KeyPressPreset.fromId("unknown"));
+        assertEquals(M3ExpressiveMotion.KeyPressPreset.JELLY,
+                M3ExpressiveMotion.KeyPressPreset.fromId("jelly"));
+
+        float[] jellyRegular = M3ExpressiveMotion.KeyPressPreset.JELLY.effectiveScale(100, 120);
+        float[] jellyWide = M3ExpressiveMotion.KeyPressPreset.JELLY.effectiveScale(480, 120);
+        assertTrue(jellyRegular[0] > 1.05f && jellyRegular[1] < 0.95f);
+        assertTrue("Wide key should soften horizontal stretch", jellyWide[0] < jellyRegular[0]);
+
+        float tiltRegular = M3ExpressiveMotion.KeyPressPreset.TILT.effectiveRotateDeg(100, 120);
+        float tiltWide = M3ExpressiveMotion.KeyPressPreset.TILT.effectiveRotateDeg(480, 120);
+        assertTrue("Wide key should soften rotation", Math.abs(tiltWide) < Math.abs(tiltRegular));
+    }
+
     private static float peak(TimeInterpolator interpolator) {
         float peak = 0f;
         for (int i = 1; i < 400; i++) {

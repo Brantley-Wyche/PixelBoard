@@ -76,4 +76,37 @@ public class GboardExpressiveLookRuntimeTest {
         Assert.assertTrue(GboardExpressiveLookRuntime.SUNBURST_SCALE > 0.5f);
         Assert.assertTrue(GboardExpressiveLookRuntime.SUNBURST_SCALE < 1f);
     }
+
+    @Test
+    public void voiceRotatingMicKeepsVisibleWaveWhileMenuBecomesCircle() {
+        M3ExpressiveShapes.ToolbarShapePreset flower = M3ExpressiveShapes.ToolbarShapePreset.FLOWER_6;
+        float menuActiveDepth = GboardExpressiveLookRuntime.shapeTargetDepth(flower, false, true, false);
+        float micListeningDepth = GboardExpressiveLookRuntime.shapeTargetDepth(flower, false, true, true);
+        Assert.assertEquals(0f, menuActiveDepth, 0.0001f);
+        Assert.assertTrue("Listening mic should keep visible petals to spin",
+                micListeningDepth > 0f && micListeningDepth < flower.restingDepth);
+    }
+
+    @Test
+    public void expressiveShapesTouchOuterRadiusAtPeaksAndMatchCircleAtZeroDepth() {
+        for (M3ExpressiveShapes.ToolbarShapePreset preset : M3ExpressiveShapes.ToolbarShapePreset.values()) {
+            Assert.assertEquals(preset.id, 50f,
+                    M3ExpressiveShapes.radiusAt(preset, 50f, 0.0d, preset.restingDepth), 0.001f);
+            Assert.assertEquals(preset.id, 50f,
+                    M3ExpressiveShapes.radiusAt(preset, 50f, Math.PI / preset.waves, 0f), 0.001f);
+            if (preset.profile != M3ExpressiveShapes.Profile.CIRCLE) {
+                float valley = M3ExpressiveShapes.radiusAt(
+                        preset, 50f, Math.PI / preset.waves, preset.restingDepth);
+                Assert.assertTrue("Expected valley below radius for " + preset.id, valley < 50f);
+            }
+        }
+    }
+
+    @Test
+    public void nearestAlignedRotationChoosesShortestToothPath() {
+        M3ExpressiveShapes.ToolbarShapePreset clover = M3ExpressiveShapes.ToolbarShapePreset.CLOVER_4;
+        Assert.assertEquals(90f, clover.stepDegrees(), 0.001f);
+        Assert.assertEquals(90f, M3ExpressiveShapes.nearestAlignedRotation(clover, 82f), 0.001f);
+        Assert.assertEquals(0f, M3ExpressiveShapes.nearestAlignedRotation(clover, 15f), 0.001f);
+    }
 }

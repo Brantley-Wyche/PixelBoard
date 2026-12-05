@@ -11,18 +11,34 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * Settings helper for the Material 3 Expressive keyboard look (issue #133).
+ * Settings helper for the Material 3 Expressive keyboard look & motion (issue #133).
  *
  * <p>When enabled, the {@code GboardAiWritingToolsRuntime} flag override hook
  * turns on Gboard's native top-rounded keyboard module
  * ({@code top_rounded_keyboard}, {@code always_top_rounded_keyboard_for_debug},
  * {@code top_rounded_keyboard_radius}). That module's per-view callback is also
- * where {@code GboardExpressiveLookRuntime} applies the sunburst toolbar
- * buttons and hides the hairline above the rounded top.</p>
+ * where {@code GboardExpressiveLookRuntime} applies the toolbar shapes,
+ * key-press physics, corner morphing, staggered layout transitions, and hides
+ * the hairline above the rounded top.</p>
  */
 public final class GboardExpressiveLookSettings {
     public static final String PREF_KEY_ENABLED = "expressive_look_enabled";
     public static final boolean DEFAULT_ENABLED = true;
+
+    public static final String PREF_KEY_KEY_PRESS_STYLE = "expressive_key_press_style";
+    public static final String DEFAULT_KEY_PRESS_STYLE = "m3_scale";
+
+    public static final String PREF_KEY_KEY_SHAPE_MORPH = "expressive_key_shape_morph";
+    public static final boolean DEFAULT_KEY_SHAPE_MORPH = true;
+
+    public static final String PREF_KEY_LAYOUT_TRANSITION = "expressive_layout_transition";
+    public static final String DEFAULT_LAYOUT_TRANSITION = "wave_scale";
+
+    public static final String PREF_KEY_TOOLBAR_SHAPE = "expressive_toolbar_shape";
+    public static final String DEFAULT_TOOLBAR_SHAPE = "cookie_12";
+
+    public static final String PREF_KEY_VOICE_ROTATION = "expressive_voice_rotation";
+    public static final boolean DEFAULT_VOICE_ROTATION = true;
 
     public static final String FLAG_TOP_ROUNDED_KEYBOARD = "top_rounded_keyboard";
     public static final String FLAG_ALWAYS_TOP_ROUNDED_KEYBOARD =
@@ -33,6 +49,11 @@ public final class GboardExpressiveLookSettings {
     public static final double TOP_CORNER_RADIUS_DP = 28.0d;
 
     private static volatile Boolean cachedEnabled;
+    private static volatile String cachedKeyPressStyle;
+    private static volatile Boolean cachedKeyShapeMorph;
+    private static volatile String cachedLayoutTransition;
+    private static volatile String cachedToolbarShape;
+    private static volatile Boolean cachedVoiceRotation;
 
     private GboardExpressiveLookSettings() {
     }
@@ -48,14 +69,85 @@ public final class GboardExpressiveLookSettings {
         return preferences.getBoolean(PREF_KEY_ENABLED, DEFAULT_ENABLED);
     }
 
+    public static String readKeyPressStyle(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_KEY_PRESS_STYLE;
+        }
+        String value = preferences.getString(PREF_KEY_KEY_PRESS_STYLE, DEFAULT_KEY_PRESS_STYLE);
+        return value != null && !value.isEmpty() ? value : DEFAULT_KEY_PRESS_STYLE;
+    }
+
+    public static boolean readKeyShapeMorph(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_KEY_SHAPE_MORPH;
+        }
+        return preferences.getBoolean(PREF_KEY_KEY_SHAPE_MORPH, DEFAULT_KEY_SHAPE_MORPH);
+    }
+
+    public static String readLayoutTransition(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_LAYOUT_TRANSITION;
+        }
+        String value = preferences.getString(PREF_KEY_LAYOUT_TRANSITION, DEFAULT_LAYOUT_TRANSITION);
+        return value != null && !value.isEmpty() ? value : DEFAULT_LAYOUT_TRANSITION;
+    }
+
+    public static String readToolbarShape(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_TOOLBAR_SHAPE;
+        }
+        String value = preferences.getString(PREF_KEY_TOOLBAR_SHAPE, DEFAULT_TOOLBAR_SHAPE);
+        return value != null && !value.isEmpty() ? value : DEFAULT_TOOLBAR_SHAPE;
+    }
+
+    public static boolean readVoiceRotation(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_VOICE_ROTATION;
+        }
+        return preferences.getBoolean(PREF_KEY_VOICE_ROTATION, DEFAULT_VOICE_ROTATION);
+    }
+
     public static void ensureDefaults(Context context, SharedPreferences preferences) {
         if (preferences == null) {
             return;
         }
+        SharedPreferences.Editor editor = null;
         if (!preferences.contains(PREF_KEY_ENABLED)) {
-            preferences.edit()
-                    .putBoolean(PREF_KEY_ENABLED, DEFAULT_ENABLED)
-                    .apply();
+            editor = preferences.edit();
+            editor.putBoolean(PREF_KEY_ENABLED, DEFAULT_ENABLED);
+        }
+        if (!preferences.contains(PREF_KEY_KEY_PRESS_STYLE)) {
+            if (editor == null) {
+                editor = preferences.edit();
+            }
+            editor.putString(PREF_KEY_KEY_PRESS_STYLE, DEFAULT_KEY_PRESS_STYLE);
+        }
+        if (!preferences.contains(PREF_KEY_KEY_SHAPE_MORPH)) {
+            if (editor == null) {
+                editor = preferences.edit();
+            }
+            editor.putBoolean(PREF_KEY_KEY_SHAPE_MORPH, DEFAULT_KEY_SHAPE_MORPH);
+        }
+        if (!preferences.contains(PREF_KEY_LAYOUT_TRANSITION)) {
+            if (editor == null) {
+                editor = preferences.edit();
+            }
+            editor.putString(PREF_KEY_LAYOUT_TRANSITION, DEFAULT_LAYOUT_TRANSITION);
+        }
+        if (!preferences.contains(PREF_KEY_TOOLBAR_SHAPE)) {
+            if (editor == null) {
+                editor = preferences.edit();
+            }
+            editor.putString(PREF_KEY_TOOLBAR_SHAPE, DEFAULT_TOOLBAR_SHAPE);
+        }
+        if (!preferences.contains(PREF_KEY_VOICE_ROTATION)) {
+            if (editor == null) {
+                editor = preferences.edit();
+            }
+            editor.putBoolean(PREF_KEY_VOICE_ROTATION, DEFAULT_VOICE_ROTATION);
+        }
+        if (editor != null) {
+            editor.apply();
         }
     }
 
@@ -77,8 +169,98 @@ public final class GboardExpressiveLookSettings {
         }
     }
 
+    public static String getKeyPressStyle(Context context) {
+        String cached = cachedKeyPressStyle;
+        if (cached != null) {
+            return cached;
+        }
+        if (context == null) {
+            return DEFAULT_KEY_PRESS_STYLE;
+        }
+        try {
+            String value = readKeyPressStyle(preferences(context));
+            cachedKeyPressStyle = value;
+            return value;
+        } catch (Throwable throwable) {
+            return DEFAULT_KEY_PRESS_STYLE;
+        }
+    }
+
+    public static boolean isKeyShapeMorphEnabled(Context context) {
+        Boolean cached = cachedKeyShapeMorph;
+        if (cached != null) {
+            return cached.booleanValue();
+        }
+        if (context == null) {
+            return DEFAULT_KEY_SHAPE_MORPH;
+        }
+        try {
+            boolean enabled = readKeyShapeMorph(preferences(context));
+            cachedKeyShapeMorph = Boolean.valueOf(enabled);
+            return enabled;
+        } catch (Throwable throwable) {
+            return DEFAULT_KEY_SHAPE_MORPH;
+        }
+    }
+
+    public static String getLayoutTransition(Context context) {
+        String cached = cachedLayoutTransition;
+        if (cached != null) {
+            return cached;
+        }
+        if (context == null) {
+            return DEFAULT_LAYOUT_TRANSITION;
+        }
+        try {
+            String value = readLayoutTransition(preferences(context));
+            cachedLayoutTransition = value;
+            return value;
+        } catch (Throwable throwable) {
+            return DEFAULT_LAYOUT_TRANSITION;
+        }
+    }
+
+    public static String getToolbarShape(Context context) {
+        String cached = cachedToolbarShape;
+        if (cached != null) {
+            return cached;
+        }
+        if (context == null) {
+            return DEFAULT_TOOLBAR_SHAPE;
+        }
+        try {
+            String value = readToolbarShape(preferences(context));
+            cachedToolbarShape = value;
+            return value;
+        } catch (Throwable throwable) {
+            return DEFAULT_TOOLBAR_SHAPE;
+        }
+    }
+
+    public static boolean isVoiceRotationEnabled(Context context) {
+        Boolean cached = cachedVoiceRotation;
+        if (cached != null) {
+            return cached.booleanValue();
+        }
+        if (context == null) {
+            return DEFAULT_VOICE_ROTATION;
+        }
+        try {
+            boolean enabled = readVoiceRotation(preferences(context));
+            cachedVoiceRotation = Boolean.valueOf(enabled);
+            return enabled;
+        } catch (Throwable throwable) {
+            return DEFAULT_VOICE_ROTATION;
+        }
+    }
+
     public static void invalidateCache() {
         cachedEnabled = null;
+        cachedKeyPressStyle = null;
+        cachedKeyShapeMorph = null;
+        cachedLayoutTransition = null;
+        cachedToolbarShape = null;
+        cachedVoiceRotation = null;
     }
 
     public static boolean writeEnabled(SharedPreferences preferences, boolean enabled) {
@@ -87,6 +269,50 @@ public final class GboardExpressiveLookSettings {
         }
         invalidateCache();
         return preferences.edit().putBoolean(PREF_KEY_ENABLED, enabled).commit();
+    }
+
+    public static boolean writeKeyPressStyle(SharedPreferences preferences, String styleId) {
+        if (preferences == null) {
+            return false;
+        }
+        String normalized = styleId != null && !styleId.isEmpty() ? styleId : DEFAULT_KEY_PRESS_STYLE;
+        invalidateCache();
+        return preferences.edit().putString(PREF_KEY_KEY_PRESS_STYLE, normalized).commit();
+    }
+
+    public static boolean writeKeyShapeMorph(SharedPreferences preferences, boolean enabled) {
+        if (preferences == null) {
+            return false;
+        }
+        invalidateCache();
+        return preferences.edit().putBoolean(PREF_KEY_KEY_SHAPE_MORPH, enabled).commit();
+    }
+
+    public static boolean writeLayoutTransition(SharedPreferences preferences, String transitionId) {
+        if (preferences == null) {
+            return false;
+        }
+        String normalized = transitionId != null && !transitionId.isEmpty()
+                ? transitionId : DEFAULT_LAYOUT_TRANSITION;
+        invalidateCache();
+        return preferences.edit().putString(PREF_KEY_LAYOUT_TRANSITION, normalized).commit();
+    }
+
+    public static boolean writeToolbarShape(SharedPreferences preferences, String shapeId) {
+        if (preferences == null) {
+            return false;
+        }
+        String normalized = shapeId != null && !shapeId.isEmpty() ? shapeId : DEFAULT_TOOLBAR_SHAPE;
+        invalidateCache();
+        return preferences.edit().putString(PREF_KEY_TOOLBAR_SHAPE, normalized).commit();
+    }
+
+    public static boolean writeVoiceRotation(SharedPreferences preferences, boolean enabled) {
+        if (preferences == null) {
+            return false;
+        }
+        invalidateCache();
+        return preferences.edit().putBoolean(PREF_KEY_VOICE_ROTATION, enabled).commit();
     }
 
     /**
