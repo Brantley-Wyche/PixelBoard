@@ -14,12 +14,12 @@ import android.content.SharedPreferences;
  * Settings helper for the Material 3 Expressive keyboard look & motion (issue #133).
  *
  * <p>When enabled, the {@code GboardAiWritingToolsRuntime} flag override hook
- * turns on Gboard's native top-rounded keyboard module
+ * turns on Gboard's native top-rounded keyboard module and rounded (Belka) keycaps
  * ({@code top_rounded_keyboard}, {@code always_top_rounded_keyboard_for_debug},
- * {@code top_rounded_keyboard_radius}). That module's per-view callback is also
- * where {@code GboardExpressiveLookRuntime} applies the toolbar shapes,
- * key-press physics, corner morphing, staggered layout transitions, and hides
- * the hairline above the rounded top.</p>
+ * {@code top_rounded_keyboard_radius}, and {@code GboardRoundedKeysSettings} flags).
+ * That module's per-view callback is also where {@code GboardExpressiveLookRuntime}
+ * applies the toolbar shapes, key-press physics, corner morphing, staggered layout
+ * transitions, and hides the hairline above the rounded top.</p>
  */
 public final class GboardExpressiveLookSettings {
     public static final String PREF_KEY_ENABLED = "expressive_look_enabled";
@@ -186,6 +186,10 @@ public final class GboardExpressiveLookSettings {
         }
     }
 
+    public static void ensureDefaults(SharedPreferences preferences) {
+        ensureDefaults(null, preferences);
+    }
+
     public static boolean isEnabled(Context context) {
         Boolean cached = cachedEnabled;
         if (cached != null) {
@@ -197,7 +201,10 @@ public final class GboardExpressiveLookSettings {
         try {
             SharedPreferences prefs = preferences(context);
             boolean enabled = readEnabled(prefs);
-            cachedEnabled = Boolean.valueOf(enabled);
+            if (prefs != null) {
+                GboardRoundedKeysSettings.applyToGboardPreferences(context, enabled);
+                cachedEnabled = Boolean.valueOf(enabled);
+            }
             return enabled;
         } catch (Throwable throwable) {
             return DEFAULT_ENABLED;
@@ -338,8 +345,9 @@ public final class GboardExpressiveLookSettings {
         if (preferences == null) {
             return false;
         }
+        boolean saved = preferences.edit().putBoolean(PREF_KEY_ENABLED, enabled).commit();
         invalidateCache();
-        return preferences.edit().putBoolean(PREF_KEY_ENABLED, enabled).commit();
+        return saved;
     }
 
     public static boolean writeKeyPressStyle(SharedPreferences preferences, String styleId) {
@@ -404,10 +412,11 @@ public final class GboardExpressiveLookSettings {
     }
 
     /**
-     * Returns {@code true} if the given flag name is one of the top-rounded keyboard flags.
+     * Returns {@code true} if the given flag name is a rounded keyboard or keycap flag.
      */
     public static boolean isExpressiveLookPhenotypeFlag(String flagName) {
-        return FLAG_TOP_ROUNDED_KEYBOARD.equals(flagName)
+        return GboardRoundedKeysSettings.isRoundedKeyPhenotypeFlag(flagName)
+                || FLAG_TOP_ROUNDED_KEYBOARD.equals(flagName)
                 || FLAG_ALWAYS_TOP_ROUNDED_KEYBOARD.equals(flagName)
                 || FLAG_TOP_ROUNDED_KEYBOARD_RADIUS.equals(flagName);
     }
@@ -416,7 +425,8 @@ public final class GboardExpressiveLookSettings {
         if (!enabled) {
             return originalResult;
         }
-        if ((FLAG_TOP_ROUNDED_KEYBOARD.equals(flagName)
+        if ((GboardRoundedKeysSettings.isRoundedKeyPhenotypeFlag(flagName)
+                || FLAG_TOP_ROUNDED_KEYBOARD.equals(flagName)
                 || FLAG_ALWAYS_TOP_ROUNDED_KEYBOARD.equals(flagName))
                 && originalResult instanceof Boolean) {
             return Boolean.TRUE;

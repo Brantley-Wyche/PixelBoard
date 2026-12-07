@@ -853,7 +853,7 @@
         <translation locale="en">Expressive look</translation>
     </string>
     <string name="gboard_patches_expressive_look_summary">
-        <translation locale="en">Rounded top corners, expressive toolbar shapes, and spring keyboard motion. Corner radius takes effect when the keyboard restarts.</translation>
+        <translation locale="en">Rounded keycaps, rounded top corners, expressive toolbar shapes, and spring keyboard motion. Corner radius takes effect when the keyboard restarts.</translation>
     </string>
     <string name="gboard_patches_expressive_key_press_title">
         <translation locale="en">Key press animation</translation>

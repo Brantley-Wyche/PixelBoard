@@ -63,6 +63,15 @@ public class GboardExpressiveLookRuntimeTest {
     }
 
     @Test
+    public void toolbarSideSpacingAndIconScaleApplyToSunburstToolbar() {
+        Assert.assertEquals(
+                GboardExpressiveLookRuntime.TOOLBAR_SIDE_SPACING_DP,
+                GboardExpressiveLookRuntime.toolbarSideSpacingDp(true));
+        Assert.assertEquals(0, GboardExpressiveLookRuntime.toolbarSideSpacingDp(false));
+        Assert.assertTrue(GboardExpressiveLookRuntime.TOOLBAR_ACCESS_POINT_ICON_SCALE > 1.0f);
+    }
+
+    @Test
     public void keyboardEntranceSlideSkipsViewsGboardHasTransformed() {
         Assert.assertTrue(GboardExpressiveLookRuntime.canSlideKeyboardEntrance(1f, 1f, 0f, 0f));
         // One-handed mode shrinks and shifts the keyboard view.
@@ -108,5 +117,18 @@ public class GboardExpressiveLookRuntimeTest {
         Assert.assertEquals(90f, clover.stepDegrees(), 0.001f);
         Assert.assertEquals(90f, M3ExpressiveShapes.nearestAlignedRotation(clover, 82f), 0.001f);
         Assert.assertEquals(0f, M3ExpressiveShapes.nearestAlignedRotation(clover, 15f), 0.001f);
+    }
+
+    @Test
+    public void headerSunburstIsFifteenPercentWiderAndFitsInsideTheKey() {
+        Assert.assertEquals(36.8f, GboardExpressiveLookRuntime.sunburstDiameter(40, 1f, false), 0.001f);
+        Assert.assertEquals(32f, GboardExpressiveLookRuntime.sunburstDiameter(40, 1f, true), 0.001f);
+    }
+
+    @Test
+    public void headerSunburstStopsGrowingAboveTheStockCircleSize() {
+        Assert.assertEquals(39.1f, GboardExpressiveLookRuntime.sunburstDiameter(60, 1f, false), 0.001f);
+        Assert.assertEquals(78.2f, GboardExpressiveLookRuntime.sunburstDiameter(120, 2f, false), 0.001f);
+        Assert.assertEquals(48f, GboardExpressiveLookRuntime.sunburstDiameter(60, 1f, true), 0.001f);
     }
 }
