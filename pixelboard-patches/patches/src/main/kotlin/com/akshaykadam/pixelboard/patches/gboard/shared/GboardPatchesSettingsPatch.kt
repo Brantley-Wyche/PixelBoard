@@ -17,6 +17,7 @@ import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 import com.akshaykadam.pixelboard.patches.gboard.features.emoji.gboardCandidateEmojiVibrancyPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.emoji.gboardEmojiFrequentPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.emoji.gboardEmojiSearchFallbackPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardClearBytecodePatch
 import com.akshaykadam.pixelboard.patches.gboard.features.clipboard.gboardClipboardSyncPatch
@@ -40,6 +41,8 @@ import com.akshaykadam.pixelboard.patches.gboard.features.keyboard.gboardKeyboar
 import com.akshaykadam.pixelboard.patches.gboard.features.launchericon.gboardLauncherIconVisibilityPatch
 import com.akshaykadam.pixelboard.patches.gboard.features.language.gboardLanguageCycleDedupePatch
 import com.akshaykadam.pixelboard.patches.gboard.features.phenotype.gboardPhenotypeBaselinePatch
+import com.akshaykadam.pixelboard.patches.gboard.features.translate.gboardTranslateLimitPatch
+import com.akshaykadam.pixelboard.patches.gboard.features.undo.gboardUndoUnlimitedPatch
 
 internal val gboardPatchesSettingsPatch = resourcePatch(
     description = "Add Patches entry to the bottom of Gboard settings."
@@ -49,6 +52,7 @@ internal val gboardPatchesSettingsPatch = resourcePatch(
     dependsOn(
         gboardPatchesExtensionCarrierPatch,
         gboardCandidateEmojiVibrancyPatch,
+        gboardEmojiFrequentPatch,
         gboardEmojiSearchFallbackPatch,
         gboardClipboardClearBytecodePatch,
         gboardClipboardSyncPatch,
@@ -72,6 +76,8 @@ internal val gboardPatchesSettingsPatch = resourcePatch(
         gboardLanguageCycleDedupePatch,
         gboardPhenotypeBaselinePatch,
         gboardSharePixelBoardApkPatch,
+        gboardTranslateLimitPatch,
+        gboardUndoUnlimitedPatch,
     )
 
     finalize {

@@ -50,12 +50,12 @@ public final class M3ExpressiveKeyTransitions {
             : new DecelerateInterpolator(1.6f);
 
     public enum LayoutTransitionPreset {
-        WAVE_SCALE("wave_scale", "Wave Scale", 510L, true),
-        WAVE("wave", "Wave", 500L, true),
-        CENTER("center", "Center", 510L, true),
-        CASCADE("cascade", "Cascade", 470L, true),
-        SPLIT("split", "Split", 510L, true),
-        FOLD("fold", "Fold", 530L, true),
+        WAVE_SCALE("wave_scale", "Wave Scale", 410L, true),
+        WAVE("wave", "Wave", 400L, true),
+        CENTER("center", "Center", 410L, true),
+        CASCADE("cascade", "Cascade", 370L, true),
+        SPLIT("split", "Split", 410L, true),
+        FOLD("fold", "Fold", 430L, true),
         SLIDE("slide", "Classic Slide", 0L, false),
         NONE("none", "Off", 0L, false);
 
@@ -196,7 +196,7 @@ public final class M3ExpressiveKeyTransitions {
             List<KeySlot> slots = new ArrayList<KeySlot>(count);
             for (int i = 0; i < count; i++) {
                 View key = keys.get(i);
-                if (M3ExpressiveKeyFeedback.isKeyAnimatingOrPressed(key)) {
+                if (key.isPressed()) {
                     continue;
                 }
                 float col = clamp01((centersX[i] - minX) / spanX);
@@ -416,7 +416,7 @@ public final class M3ExpressiveKeyTransitions {
             slotByKey.remove(slot.view);
             if (!slot.released) {
                 slot.released = true;
-                boolean preservePress = M3ExpressiveKeyFeedback.isKeyAnimatingOrPressed(slot.view);
+                boolean preservePress = slot.view.isPressed();
                 resetKeyView(slot.view, !preservePress);
             }
         }

@@ -56,10 +56,14 @@ public class GboardExpressiveLookRuntimeTest {
     public void toolbarTopSpacingOnlyAppliesToTheSunburstToolbarRow() {
         int spacing = GboardExpressiveLookRuntime.TOOLBAR_TOP_SPACING_DP;
         Assert.assertEquals(spacing, GboardExpressiveLookRuntime.toolbarTopSpacingDp(true, true));
-        // Emoji / GIF headers reuse the same holder but have no sunburst keys.
+        // Non-English candidate strips reuse the header without sunburst buttons and must keep the same top spacing.
+        Assert.assertEquals(spacing, GboardExpressiveLookRuntime.toolbarTopSpacingDp(true, false, true));
+        // Emoji / GIF headers reuse the same holder with neither sunburst keys nor candidates.
         Assert.assertEquals(0, GboardExpressiveLookRuntime.toolbarTopSpacingDp(true, false));
+        Assert.assertEquals(0, GboardExpressiveLookRuntime.toolbarTopSpacingDp(true, false, false));
         // Emoji row shown above the toolbar.
         Assert.assertEquals(0, GboardExpressiveLookRuntime.toolbarTopSpacingDp(false, true));
+        Assert.assertEquals(0, GboardExpressiveLookRuntime.toolbarTopSpacingDp(false, false, true));
     }
 
     @Test
@@ -67,8 +71,28 @@ public class GboardExpressiveLookRuntimeTest {
         Assert.assertEquals(
                 GboardExpressiveLookRuntime.TOOLBAR_SIDE_SPACING_DP,
                 GboardExpressiveLookRuntime.toolbarSideSpacingDp(true));
+        Assert.assertEquals(0, GboardExpressiveLookRuntime.toolbarSideSpacingDp(true, true));
         Assert.assertEquals(0, GboardExpressiveLookRuntime.toolbarSideSpacingDp(false));
         Assert.assertTrue(GboardExpressiveLookRuntime.TOOLBAR_ACCESS_POINT_ICON_SCALE > 1.0f);
+    }
+
+    @Test
+    public void oneHandedResizeStartTransformsBridgeOldBoundsIntoNewBounds() {
+        float[] toOneHanded = GboardExpressiveLookRuntime.computeResizeStartTransforms(
+                0, 1200, 1080, 1800,
+                220, 1260, 1080, 1800);
+        Assert.assertNotNull(toOneHanded);
+        Assert.assertEquals(1080f / 860f, toOneHanded[0], 0.001f);
+        Assert.assertEquals(600f / 540f, toOneHanded[1], 0.001f);
+        Assert.assertEquals(540f - 650f, toOneHanded[2], 0.001f);
+        Assert.assertEquals(1500f - 1530f, toOneHanded[3], 0.001f);
+
+        float[] toFullWidth = GboardExpressiveLookRuntime.computeResizeStartTransforms(
+                220, 1260, 1080, 1800,
+                0, 1200, 1080, 1800);
+        Assert.assertNotNull(toFullWidth);
+        Assert.assertEquals(860f / 1080f, toFullWidth[0], 0.001f);
+        Assert.assertEquals(650f - 540f, toFullWidth[2], 0.001f);
     }
 
     @Test

@@ -92,9 +92,6 @@ public final class GboardExpressiveLookSettingsTest {
         preferences.edit().clear().commit();
         GboardExpressiveLookSettings.invalidateCache();
 
-        Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_KEY_PRESS_STYLE,
-                GboardExpressiveLookSettings.getKeyPressStyle(context));
-        Assert.assertTrue(GboardExpressiveLookSettings.isKeyShapeMorphEnabled(context));
         Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_LAYOUT_TRANSITION,
                 GboardExpressiveLookSettings.getLayoutTransition(context));
         Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_TOOLBAR_SHAPE,
@@ -104,16 +101,12 @@ public final class GboardExpressiveLookSettingsTest {
                 GboardExpressiveLookSettings.getPopupAnimStyle(context));
         Assert.assertTrue(GboardExpressiveLookSettings.isPopupShapeEnabled(context));
 
-        Assert.assertTrue(GboardExpressiveLookSettings.writeKeyPressStyle(preferences, "jelly"));
-        Assert.assertTrue(GboardExpressiveLookSettings.writeKeyShapeMorph(preferences, false));
         Assert.assertTrue(GboardExpressiveLookSettings.writeLayoutTransition(preferences, "center"));
         Assert.assertTrue(GboardExpressiveLookSettings.writeToolbarShape(preferences, "flower_6"));
         Assert.assertTrue(GboardExpressiveLookSettings.writeVoiceRotation(preferences, false));
         Assert.assertTrue(GboardExpressiveLookSettings.writePopupAnimStyle(preferences, "zoom"));
         Assert.assertTrue(GboardExpressiveLookSettings.writePopupShape(preferences, false));
 
-        Assert.assertEquals("jelly", GboardExpressiveLookSettings.getKeyPressStyle(context));
-        Assert.assertFalse(GboardExpressiveLookSettings.isKeyShapeMorphEnabled(context));
         Assert.assertEquals("center", GboardExpressiveLookSettings.getLayoutTransition(context));
         Assert.assertEquals("flower_6", GboardExpressiveLookSettings.getToolbarShape(context));
         Assert.assertFalse(GboardExpressiveLookSettings.isVoiceRotationEnabled(context));

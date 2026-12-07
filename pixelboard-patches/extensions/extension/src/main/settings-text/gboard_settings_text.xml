@@ -855,18 +855,6 @@
     <string name="gboard_patches_expressive_look_summary">
         <translation locale="en">Rounded keycaps, rounded top corners, expressive toolbar shapes, and spring keyboard motion. Corner radius takes effect when the keyboard restarts.</translation>
     </string>
-    <string name="gboard_patches_expressive_key_press_title">
-        <translation locale="en">Key press animation</translation>
-    </string>
-    <string name="gboard_patches_expressive_key_press_summary">
-        <translation locale="en">Spring feel on each tap with instant press snap and fast rollover release.</translation>
-    </string>
-    <string name="gboard_patches_expressive_key_morph_title">
-        <translation locale="en">Morph key corners on press</translation>
-    </string>
-    <string name="gboard_patches_expressive_key_morph_summary">
-        <translation locale="en">Rounded keys morph pill-ward and pill keys or suggestion chips morph squarer while pressed.</translation>
-    </string>
     <string name="gboard_patches_expressive_layout_transition_title">
         <translation locale="en">Layout transition</translation>
     </string>

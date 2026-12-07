@@ -3247,11 +3247,6 @@ public final class GboardPatchesSettingsActivity extends Activity
         boolean ramblerEnabled = GboardRamblerSettings.isRamblerEnabled(context);
         boolean expressiveLookEnabled = patchesPrefs == null
                 || GboardExpressiveLookSettings.readEnabled(patchesPrefs);
-        M3ExpressiveMotion.KeyPressPreset keyPressPreset =
-                M3ExpressiveMotion.KeyPressPreset.fromId(
-                        GboardExpressiveLookSettings.readKeyPressStyle(patchesPrefs));
-        boolean keyShapeMorphEnabled = patchesPrefs == null
-                || GboardExpressiveLookSettings.readKeyShapeMorph(patchesPrefs);
         M3ExpressiveKeyTransitions.LayoutTransitionPreset layoutTransitionPreset =
                 M3ExpressiveKeyTransitions.LayoutTransitionPreset.fromId(
                         GboardExpressiveLookSettings.readLayoutTransition(patchesPrefs));
@@ -3331,35 +3326,6 @@ public final class GboardPatchesSettingsActivity extends Activity
                     if (GboardExpressiveLookSettings.writeEnabled(patchesPrefs, value)) {
                         GboardRoundedKeysSettings.applyToGboardPreferences(context, value);
                         renderCurrentScreenSafely();
-                    }
-                }));
-
-        uiRows.add(new GboardPatchesSettingsContract.SelectorRow(
-                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_press_title),
-                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_press_summary),
-                keyPressPreset.label,
-                expressiveLookEnabled,
-                () -> showChoiceDialog(
-                        GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_press_title),
-                        M3ExpressiveMotion.KeyPressPreset.allLabels(),
-                        M3ExpressiveMotion.KeyPressPreset.allIds(),
-                        keyPressPreset.id,
-                        null,
-                        null,
-                        selected -> {
-                            if (patchesPrefs != null) {
-                                GboardExpressiveLookSettings.writeKeyPressStyle(patchesPrefs, selected);
-                            }
-                        })));
-
-        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
-                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_morph_title),
-                GboardSettingsText.get(context, R.string.gboard_patches_expressive_key_morph_summary),
-                expressiveLookEnabled,
-                keyShapeMorphEnabled,
-                value -> {
-                    if (patchesPrefs != null) {
-                        GboardExpressiveLookSettings.writeKeyShapeMorph(patchesPrefs, value);
                     }
                 }));
 

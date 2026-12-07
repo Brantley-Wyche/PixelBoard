@@ -8,24 +8,6 @@ import org.junit.Test;
 public class M3ExpressiveKeyFeedbackAndTransitionsTest {
 
     @Test
-    public void roundedRectKeysMorphPillWardOnPress() {
-        float minDim = 100f;
-        float restRadius = 20f; // 0.20 * minDim (standard rounded key)
-        float target = M3ExpressiveKeyFeedback.targetPressedCornerRadius(restRadius, minDim);
-        assertEquals(50f, target, 0.01f);
-        assertTrue("Rounded-rect key should become rounder on press", target > restRadius);
-    }
-
-    @Test
-    public void pillKeysAndSuggestionChipsMorphSquarerOnPress() {
-        float minDim = 100f;
-        float pillRadius = 48f; // 0.48 * minDim (Belka pill / action key / suggestion chip)
-        float target = M3ExpressiveKeyFeedback.targetPressedCornerRadius(pillRadius, minDim);
-        assertEquals(24f, target, 0.01f);
-        assertTrue("Pill key/chip should morph squarer on press", target < pillRadius);
-    }
-
-    @Test
     public void centerTransitionStartsCenterBeforeCorners() {
         float center = M3ExpressiveKeyTransitions.staggerStart(
                 M3ExpressiveKeyTransitions.LayoutTransitionPreset.CENTER, 0.5f, 0.5f);
@@ -77,7 +59,7 @@ public class M3ExpressiveKeyFeedbackAndTransitionsTest {
                 M3ExpressiveKeyTransitions.LayoutTransitionPreset.WAVE_SCALE;
         long fullWidth = M3ExpressiveKeyTransitions.effectiveDurationMs(wave, false);
         long oneHanded = M3ExpressiveKeyTransitions.effectiveDurationMs(wave, true);
-        assertTrue("Full-width wave should be ~0.5s", fullWidth >= 470L && fullWidth <= 550L);
+        assertTrue("Full-width wave should be ~0.4s", fullWidth >= 370L && fullWidth <= 450L);
         assertEquals(fullWidth + M3ExpressiveKeyTransitions.ONE_HANDED_EXTRA_MS, oneHanded);
     }
 

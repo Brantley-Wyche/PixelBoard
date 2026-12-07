@@ -18,18 +18,12 @@ import android.content.SharedPreferences;
  * ({@code top_rounded_keyboard}, {@code always_top_rounded_keyboard_for_debug},
  * {@code top_rounded_keyboard_radius}, and {@code GboardRoundedKeysSettings} flags).
  * That module's per-view callback is also where {@code GboardExpressiveLookRuntime}
- * applies the toolbar shapes, key-press physics, corner morphing, staggered layout
- * transitions, and hides the hairline above the rounded top.</p>
+ * applies the toolbar shapes, staggered layout transitions, popup motion/shapes,
+ * and hides the hairline above the rounded top.</p>
  */
 public final class GboardExpressiveLookSettings {
     public static final String PREF_KEY_ENABLED = "expressive_look_enabled";
     public static final boolean DEFAULT_ENABLED = true;
-
-    public static final String PREF_KEY_KEY_PRESS_STYLE = "expressive_key_press_style";
-    public static final String DEFAULT_KEY_PRESS_STYLE = "m3_scale";
-
-    public static final String PREF_KEY_KEY_SHAPE_MORPH = "expressive_key_shape_morph";
-    public static final boolean DEFAULT_KEY_SHAPE_MORPH = true;
 
     public static final String PREF_KEY_LAYOUT_TRANSITION = "expressive_layout_transition";
     public static final String DEFAULT_LAYOUT_TRANSITION = "wave_scale";
@@ -55,8 +49,6 @@ public final class GboardExpressiveLookSettings {
     public static final double TOP_CORNER_RADIUS_DP = 28.0d;
 
     private static volatile Boolean cachedEnabled;
-    private static volatile String cachedKeyPressStyle;
-    private static volatile Boolean cachedKeyShapeMorph;
     private static volatile String cachedLayoutTransition;
     private static volatile String cachedToolbarShape;
     private static volatile Boolean cachedVoiceRotation;
@@ -75,21 +67,6 @@ public final class GboardExpressiveLookSettings {
             return DEFAULT_ENABLED;
         }
         return preferences.getBoolean(PREF_KEY_ENABLED, DEFAULT_ENABLED);
-    }
-
-    public static String readKeyPressStyle(SharedPreferences preferences) {
-        if (preferences == null) {
-            return DEFAULT_KEY_PRESS_STYLE;
-        }
-        String value = preferences.getString(PREF_KEY_KEY_PRESS_STYLE, DEFAULT_KEY_PRESS_STYLE);
-        return value != null && !value.isEmpty() ? value : DEFAULT_KEY_PRESS_STYLE;
-    }
-
-    public static boolean readKeyShapeMorph(SharedPreferences preferences) {
-        if (preferences == null) {
-            return DEFAULT_KEY_SHAPE_MORPH;
-        }
-        return preferences.getBoolean(PREF_KEY_KEY_SHAPE_MORPH, DEFAULT_KEY_SHAPE_MORPH);
     }
 
     public static String readLayoutTransition(SharedPreferences preferences) {
@@ -138,18 +115,6 @@ public final class GboardExpressiveLookSettings {
         if (!preferences.contains(PREF_KEY_ENABLED)) {
             editor = preferences.edit();
             editor.putBoolean(PREF_KEY_ENABLED, DEFAULT_ENABLED);
-        }
-        if (!preferences.contains(PREF_KEY_KEY_PRESS_STYLE)) {
-            if (editor == null) {
-                editor = preferences.edit();
-            }
-            editor.putString(PREF_KEY_KEY_PRESS_STYLE, DEFAULT_KEY_PRESS_STYLE);
-        }
-        if (!preferences.contains(PREF_KEY_KEY_SHAPE_MORPH)) {
-            if (editor == null) {
-                editor = preferences.edit();
-            }
-            editor.putBoolean(PREF_KEY_KEY_SHAPE_MORPH, DEFAULT_KEY_SHAPE_MORPH);
         }
         if (!preferences.contains(PREF_KEY_LAYOUT_TRANSITION)) {
             if (editor == null) {
@@ -208,40 +173,6 @@ public final class GboardExpressiveLookSettings {
             return enabled;
         } catch (Throwable throwable) {
             return DEFAULT_ENABLED;
-        }
-    }
-
-    public static String getKeyPressStyle(Context context) {
-        String cached = cachedKeyPressStyle;
-        if (cached != null) {
-            return cached;
-        }
-        if (context == null) {
-            return DEFAULT_KEY_PRESS_STYLE;
-        }
-        try {
-            String value = readKeyPressStyle(preferences(context));
-            cachedKeyPressStyle = value;
-            return value;
-        } catch (Throwable throwable) {
-            return DEFAULT_KEY_PRESS_STYLE;
-        }
-    }
-
-    public static boolean isKeyShapeMorphEnabled(Context context) {
-        Boolean cached = cachedKeyShapeMorph;
-        if (cached != null) {
-            return cached.booleanValue();
-        }
-        if (context == null) {
-            return DEFAULT_KEY_SHAPE_MORPH;
-        }
-        try {
-            boolean enabled = readKeyShapeMorph(preferences(context));
-            cachedKeyShapeMorph = Boolean.valueOf(enabled);
-            return enabled;
-        } catch (Throwable throwable) {
-            return DEFAULT_KEY_SHAPE_MORPH;
         }
     }
 
@@ -332,8 +263,6 @@ public final class GboardExpressiveLookSettings {
 
     public static void invalidateCache() {
         cachedEnabled = null;
-        cachedKeyPressStyle = null;
-        cachedKeyShapeMorph = null;
         cachedLayoutTransition = null;
         cachedToolbarShape = null;
         cachedVoiceRotation = null;
@@ -348,23 +277,6 @@ public final class GboardExpressiveLookSettings {
         boolean saved = preferences.edit().putBoolean(PREF_KEY_ENABLED, enabled).commit();
         invalidateCache();
         return saved;
-    }
-
-    public static boolean writeKeyPressStyle(SharedPreferences preferences, String styleId) {
-        if (preferences == null) {
-            return false;
-        }
-        String normalized = styleId != null && !styleId.isEmpty() ? styleId : DEFAULT_KEY_PRESS_STYLE;
-        invalidateCache();
-        return preferences.edit().putString(PREF_KEY_KEY_PRESS_STYLE, normalized).commit();
-    }
-
-    public static boolean writeKeyShapeMorph(SharedPreferences preferences, boolean enabled) {
-        if (preferences == null) {
-            return false;
-        }
-        invalidateCache();
-        return preferences.edit().putBoolean(PREF_KEY_KEY_SHAPE_MORPH, enabled).commit();
     }
 
     public static boolean writeLayoutTransition(SharedPreferences preferences, String transitionId) {
