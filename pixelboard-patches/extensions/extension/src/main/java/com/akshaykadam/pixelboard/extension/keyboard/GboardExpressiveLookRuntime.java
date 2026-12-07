@@ -74,10 +74,6 @@ public final class GboardExpressiveLookRuntime {
     /** Extra space above the toolbar when it is the top row, clear of the rounded corners. */
     static final int TOOLBAR_TOP_SPACING_DP = 8;
 
-    private static final float POPUP_START_SCALE_X = 0.84f;
-    private static final float POPUP_START_SCALE_Y = 0.80f;
-    private static final int POPUP_START_TRANSLATION_DP = 5;
-    private static final float POPUP_START_ALPHA = 0.70f;
     private static final int PANEL_ENTRANCE_TRANSLATION_DP = 10;
     private static final float TRANSFORM_EPSILON = 0.01f;
     private static final float PANEL_ENTRANCE_ALPHA = 0.88f;
@@ -111,8 +107,6 @@ public final class GboardExpressiveLookRuntime {
             Collections.synchronizedMap(new WeakHashMap<View, Targets>());
     private static final Map<View, Boolean> activeKeyboardViews =
             Collections.synchronizedMap(new WeakHashMap<View, Boolean>());
-    private static final Map<View, Boolean> pendingPopupAnimations =
-            Collections.synchronizedMap(new WeakHashMap<View, Boolean>());
     private static final Map<View, Boolean> toolbarMarginInitialized =
             Collections.synchronizedMap(new WeakHashMap<View, Boolean>());
     private static final Map<View, Boolean> toolbarActivatedStates =
@@ -145,42 +139,11 @@ public final class GboardExpressiveLookRuntime {
 
     /**
      * Called from {@code BasicPopupView} when a key preview popup is bound and
-     * about to appear, adding a crisp bottom-anchored spring pop-in.
+     * about to appear, adding selectable M3 Expressive motion and optional
+     * expressive single-character popup shapes.
      */
     public static void onPopupView(View popup) {
-        try {
-            if (popup == null || !GboardExpressiveLookSettings.isEnabled(popup.getContext())
-                    || !M3ExpressiveMotion.shouldAnimate(popup.getContext())) {
-                return;
-            }
-            if (Boolean.TRUE.equals(pendingPopupAnimations.get(popup))) {
-                return;
-            }
-            pendingPopupAnimations.put(popup, Boolean.TRUE);
-            ViewTreeObserver observer = popup.getViewTreeObserver();
-            if (!observer.isAlive()) {
-                pendingPopupAnimations.remove(popup);
-                return;
-            }
-            observer.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-                @Override
-                public boolean onPreDraw() {
-                    try {
-                        ViewTreeObserver currentObserver = popup.getViewTreeObserver();
-                        if (currentObserver.isAlive()) {
-                            currentObserver.removeOnPreDrawListener(this);
-                        }
-                        pendingPopupAnimations.remove(popup);
-                        animatePopupEntrance(popup);
-                    } catch (Throwable throwable) {
-                        Log.w(TAG, "[expressive] popup animation failed", throwable);
-                    }
-                    return true;
-                }
-            });
-        } catch (Throwable throwable) {
-            Log.w(TAG, "[expressive] failed to schedule popup animation", throwable);
-        }
+        M3ExpressivePopupMotion.onPopupView(popup);
     }
 
     static void applySafely(View view) {
@@ -340,36 +303,6 @@ public final class GboardExpressiveLookRuntime {
                 && Math.abs(scaleY - 1.0f) <= TRANSFORM_EPSILON
                 && Math.abs(translationX) <= TRANSFORM_EPSILON
                 && Math.abs(translationY) <= TRANSFORM_EPSILON;
-    }
-
-    private static void animatePopupEntrance(View popup) {
-        if (!popup.isAttachedToWindow() || popup.getVisibility() != View.VISIBLE
-                || popup.getWidth() == 0 || popup.getHeight() == 0) {
-            return;
-        }
-        // Leave stock scale animators (if present on a layout) undisturbed.
-        if (Math.abs(popup.getScaleX() - 1.0f) > 0.01f
-                || Math.abs(popup.getScaleY() - 1.0f) > 0.01f) {
-            return;
-        }
-        popup.setPivotX(popup.getWidth() * 0.5f);
-        popup.setPivotY(popup.getHeight());
-        popup.setScaleX(POPUP_START_SCALE_X);
-        popup.setScaleY(POPUP_START_SCALE_Y);
-        popup.setTranslationY(dp(popup, POPUP_START_TRANSLATION_DP));
-        popup.setAlpha(POPUP_START_ALPHA);
-        popup.animate().cancel();
-        popup.animate()
-                .scaleX(1.0f)
-                .scaleY(1.0f)
-                .translationY(0f)
-                .setDuration(M3ExpressiveMotion.DURATION_FAST_SPATIAL_MS)
-                .setInterpolator(M3ExpressiveMotion.spatialFast())
-                .start();
-        ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(popup, View.ALPHA, POPUP_START_ALPHA, 1.0f);
-        alphaAnim.setDuration(M3ExpressiveMotion.DURATION_EFFECTS_FAST_MS);
-        alphaAnim.setInterpolator(M3ExpressiveMotion.effectsFast());
-        alphaAnim.start();
     }
 
     static float[] keyPressScale(int width, int height) {

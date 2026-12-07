@@ -80,4 +80,17 @@ public class M3ExpressiveKeyFeedbackAndTransitionsTest {
         assertTrue("Full-width wave should be ~0.5s", fullWidth >= 470L && fullWidth <= 550L);
         assertEquals(fullWidth + M3ExpressiveKeyTransitions.ONE_HANDED_EXTRA_MS, oneHanded);
     }
+
+    @Test
+    public void popupShapeOnlyTargetsCompactSingleItemPopups() {
+        assertEquals(M3ExpressivePopupMotion.PopupAnimPreset.POP,
+                M3ExpressivePopupMotion.PopupAnimPreset.fromId("unknown"));
+        assertEquals(M3ExpressivePopupMotion.PopupAnimPreset.ZOOM,
+                M3ExpressivePopupMotion.PopupAnimPreset.fromId("zoom"));
+
+        assertTrue(M3ExpressivePopupMotion.isSingleItemPopupDimensions(1, 120, 140));
+        assertTrue(!M3ExpressivePopupMotion.isSingleItemPopupDimensions(2, 120, 140));
+        assertTrue(!M3ExpressivePopupMotion.isSingleItemPopupDimensions(1, 420, 120));
+        assertTrue(!M3ExpressivePopupMotion.isSingleItemPopupDimensions(0, 120, 140));
+    }
 }

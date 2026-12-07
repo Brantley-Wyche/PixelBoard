@@ -40,6 +40,12 @@ public final class GboardExpressiveLookSettings {
     public static final String PREF_KEY_VOICE_ROTATION = "expressive_voice_rotation";
     public static final boolean DEFAULT_VOICE_ROTATION = true;
 
+    public static final String PREF_KEY_POPUP_ANIM_STYLE = "expressive_popup_anim_style";
+    public static final String DEFAULT_POPUP_ANIM_STYLE = "pop";
+
+    public static final String PREF_KEY_POPUP_SHAPE = "expressive_popup_shape";
+    public static final boolean DEFAULT_POPUP_SHAPE = true;
+
     public static final String FLAG_TOP_ROUNDED_KEYBOARD = "top_rounded_keyboard";
     public static final String FLAG_ALWAYS_TOP_ROUNDED_KEYBOARD =
             "always_top_rounded_keyboard_for_debug";
@@ -54,6 +60,8 @@ public final class GboardExpressiveLookSettings {
     private static volatile String cachedLayoutTransition;
     private static volatile String cachedToolbarShape;
     private static volatile Boolean cachedVoiceRotation;
+    private static volatile String cachedPopupAnimStyle;
+    private static volatile Boolean cachedPopupShape;
 
     private GboardExpressiveLookSettings() {
     }
@@ -107,6 +115,21 @@ public final class GboardExpressiveLookSettings {
         return preferences.getBoolean(PREF_KEY_VOICE_ROTATION, DEFAULT_VOICE_ROTATION);
     }
 
+    public static String readPopupAnimStyle(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_POPUP_ANIM_STYLE;
+        }
+        String value = preferences.getString(PREF_KEY_POPUP_ANIM_STYLE, DEFAULT_POPUP_ANIM_STYLE);
+        return value != null && !value.isEmpty() ? value : DEFAULT_POPUP_ANIM_STYLE;
+    }
+
+    public static boolean readPopupShape(SharedPreferences preferences) {
+        if (preferences == null) {
+            return DEFAULT_POPUP_SHAPE;
+        }
+        return preferences.getBoolean(PREF_KEY_POPUP_SHAPE, DEFAULT_POPUP_SHAPE);
+    }
+
     public static void ensureDefaults(Context context, SharedPreferences preferences) {
         if (preferences == null) {
             return;
@@ -145,6 +168,18 @@ public final class GboardExpressiveLookSettings {
                 editor = preferences.edit();
             }
             editor.putBoolean(PREF_KEY_VOICE_ROTATION, DEFAULT_VOICE_ROTATION);
+        }
+        if (!preferences.contains(PREF_KEY_POPUP_ANIM_STYLE)) {
+            if (editor == null) {
+                editor = preferences.edit();
+            }
+            editor.putString(PREF_KEY_POPUP_ANIM_STYLE, DEFAULT_POPUP_ANIM_STYLE);
+        }
+        if (!preferences.contains(PREF_KEY_POPUP_SHAPE)) {
+            if (editor == null) {
+                editor = preferences.edit();
+            }
+            editor.putBoolean(PREF_KEY_POPUP_SHAPE, DEFAULT_POPUP_SHAPE);
         }
         if (editor != null) {
             editor.apply();
@@ -254,6 +289,40 @@ public final class GboardExpressiveLookSettings {
         }
     }
 
+    public static String getPopupAnimStyle(Context context) {
+        String cached = cachedPopupAnimStyle;
+        if (cached != null) {
+            return cached;
+        }
+        if (context == null) {
+            return DEFAULT_POPUP_ANIM_STYLE;
+        }
+        try {
+            String value = readPopupAnimStyle(preferences(context));
+            cachedPopupAnimStyle = value;
+            return value;
+        } catch (Throwable throwable) {
+            return DEFAULT_POPUP_ANIM_STYLE;
+        }
+    }
+
+    public static boolean isPopupShapeEnabled(Context context) {
+        Boolean cached = cachedPopupShape;
+        if (cached != null) {
+            return cached.booleanValue();
+        }
+        if (context == null) {
+            return DEFAULT_POPUP_SHAPE;
+        }
+        try {
+            boolean enabled = readPopupShape(preferences(context));
+            cachedPopupShape = Boolean.valueOf(enabled);
+            return enabled;
+        } catch (Throwable throwable) {
+            return DEFAULT_POPUP_SHAPE;
+        }
+    }
+
     public static void invalidateCache() {
         cachedEnabled = null;
         cachedKeyPressStyle = null;
@@ -261,6 +330,8 @@ public final class GboardExpressiveLookSettings {
         cachedLayoutTransition = null;
         cachedToolbarShape = null;
         cachedVoiceRotation = null;
+        cachedPopupAnimStyle = null;
+        cachedPopupShape = null;
     }
 
     public static boolean writeEnabled(SharedPreferences preferences, boolean enabled) {
@@ -313,6 +384,23 @@ public final class GboardExpressiveLookSettings {
         }
         invalidateCache();
         return preferences.edit().putBoolean(PREF_KEY_VOICE_ROTATION, enabled).commit();
+    }
+
+    public static boolean writePopupAnimStyle(SharedPreferences preferences, String styleId) {
+        if (preferences == null) {
+            return false;
+        }
+        String normalized = styleId != null && !styleId.isEmpty() ? styleId : DEFAULT_POPUP_ANIM_STYLE;
+        invalidateCache();
+        return preferences.edit().putString(PREF_KEY_POPUP_ANIM_STYLE, normalized).commit();
+    }
+
+    public static boolean writePopupShape(SharedPreferences preferences, boolean enabled) {
+        if (preferences == null) {
+            return false;
+        }
+        invalidateCache();
+        return preferences.edit().putBoolean(PREF_KEY_POPUP_SHAPE, enabled).commit();
     }
 
     /**

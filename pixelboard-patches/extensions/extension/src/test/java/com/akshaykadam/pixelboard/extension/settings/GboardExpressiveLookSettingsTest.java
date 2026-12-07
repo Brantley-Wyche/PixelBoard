@@ -91,17 +91,38 @@ public final class GboardExpressiveLookSettingsTest {
         Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_TOOLBAR_SHAPE,
                 GboardExpressiveLookSettings.getToolbarShape(context));
         Assert.assertTrue(GboardExpressiveLookSettings.isVoiceRotationEnabled(context));
+        Assert.assertEquals(GboardExpressiveLookSettings.DEFAULT_POPUP_ANIM_STYLE,
+                GboardExpressiveLookSettings.getPopupAnimStyle(context));
+        Assert.assertTrue(GboardExpressiveLookSettings.isPopupShapeEnabled(context));
 
         Assert.assertTrue(GboardExpressiveLookSettings.writeKeyPressStyle(preferences, "jelly"));
         Assert.assertTrue(GboardExpressiveLookSettings.writeKeyShapeMorph(preferences, false));
         Assert.assertTrue(GboardExpressiveLookSettings.writeLayoutTransition(preferences, "center"));
         Assert.assertTrue(GboardExpressiveLookSettings.writeToolbarShape(preferences, "flower_6"));
         Assert.assertTrue(GboardExpressiveLookSettings.writeVoiceRotation(preferences, false));
+        Assert.assertTrue(GboardExpressiveLookSettings.writePopupAnimStyle(preferences, "zoom"));
+        Assert.assertTrue(GboardExpressiveLookSettings.writePopupShape(preferences, false));
 
         Assert.assertEquals("jelly", GboardExpressiveLookSettings.getKeyPressStyle(context));
         Assert.assertFalse(GboardExpressiveLookSettings.isKeyShapeMorphEnabled(context));
         Assert.assertEquals("center", GboardExpressiveLookSettings.getLayoutTransition(context));
         Assert.assertEquals("flower_6", GboardExpressiveLookSettings.getToolbarShape(context));
         Assert.assertFalse(GboardExpressiveLookSettings.isVoiceRotationEnabled(context));
+        Assert.assertEquals("zoom", GboardExpressiveLookSettings.getPopupAnimStyle(context));
+        Assert.assertFalse(GboardExpressiveLookSettings.isPopupShapeEnabled(context));
+    }
+
+    @Test
+    public void expressiveSettingsUiParsesProgressAndMorphsShapesCleanly() {
+        Assert.assertEquals(42, M3ExpressiveSettingsUi.parseProgressPercent("Downloading Update… 42%"));
+        Assert.assertEquals(100, M3ExpressiveSettingsUi.parseProgressPercent("100%"));
+        Assert.assertEquals(-1, M3ExpressiveSettingsUi.parseProgressPercent("Downloading Update…"));
+        Assert.assertEquals(-1, M3ExpressiveSettingsUi.parseProgressPercent(null));
+
+        for (int i = 0; i < 20; i++) {
+            float r = M3ExpressiveSettingsUi.MorphingLoadingDrawable.morphedRadius(
+                    i * 0.25f, 40f, Math.PI / 5.0d);
+            Assert.assertTrue("Morphed radius out of bounds: " + r, r > 20f && r <= 42f);
+        }
     }
 }

@@ -885,6 +885,18 @@
     <string name="gboard_patches_expressive_voice_rotation_summary">
         <translation locale="en">Gently spin and breathe the microphone shape during voice typing, then spring back when done.</translation>
     </string>
+    <string name="gboard_patches_expressive_popup_anim_title">
+        <translation locale="en">Key popup animation</translation>
+    </string>
+    <string name="gboard_patches_expressive_popup_anim_summary">
+        <translation locale="en">Entrance motion for key preview popups above pressed keys.</translation>
+    </string>
+    <string name="gboard_patches_expressive_popup_shape_title">
+        <translation locale="en">Expressive popup shape</translation>
+    </string>
+    <string name="gboard_patches_expressive_popup_shape_summary">
+        <translation locale="en">Shape single-character key previews to match your toolbar shape. Long-press accent strips stay unchanged.</translation>
+    </string>
     <string name="gboard_patches_frequently_used_emojis_title">
         <translation locale="en">Frequently used emojis</translation>
         <translation locale="es">Emojis de uso frecuente</translation>
