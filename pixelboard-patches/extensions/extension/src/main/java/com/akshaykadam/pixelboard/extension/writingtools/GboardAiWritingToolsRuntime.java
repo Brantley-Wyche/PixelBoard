@@ -6,7 +6,6 @@ import android.util.Log;
 import com.akshaykadam.pixelboard.extension.settings.GboardEmojiSettings;
 import com.akshaykadam.pixelboard.extension.settings.GboardExpressiveLookSettings;
 import com.akshaykadam.pixelboard.extension.settings.GboardGoogleSansSettings;
-import com.akshaykadam.pixelboard.extension.settings.GboardRoundedKeysSettings;
 import com.akshaykadam.pixelboard.extension.settings.GboardUndoSettings;
 import java.lang.reflect.Field;
 import java.util.Collections;
@@ -357,6 +356,12 @@ public final class GboardAiWritingToolsRuntime {
     static final String FLAG_STOP_DEFERRING_ACCESS_POINTS_TASKS =
             "stop_deferring_access_points_tasks";
 
+    // Free Cursor & Lock Mode (trackpad cursor control)
+    static final String FLAG_FREE_CURSOR =
+            "free_cursor";
+    static final String FLAG_FREE_CURSOR_LOCK_MODE =
+            "free_cursor_lock_mode";
+
     // Sign-to-Text (Signboard ASL Camera Translation)
     static final String FLAG_ENABLE_SIGNBOARD =
             "enable_signboard";
@@ -385,7 +390,7 @@ public final class GboardAiWritingToolsRuntime {
     static final String FLAG_WRITING_HELPER_VOICE_INPUT_MODEL_VERSION =
             "writing_helper_voice_input_model_version";
     static final String PROD_GBOARD_IMAGEN_SERVER_TARGET =
-            "staging-gboard-imagen-pa.sandbox.googleapis.com";
+            "gboardimagen-pa.googleapis.com";
 
     // Clipboard suggestion chips preference keys
     static final String PREF_KEY_ENABLE_AUTO_PASTE_CHIPS =
@@ -529,7 +534,9 @@ public final class GboardAiWritingToolsRuntime {
                 || FLAG_EMOGEN_IN_ACCESS_POINTS.equals(flagName)
                 || FLAG_STOP_DEFERRING_ACCESS_POINTS_TASKS.equals(flagName)
                 || FLAG_ENABLE_AUTO_CORRECTION_STATS.equals(flagName)
-                || FLAG_ENABLE_CORRECTION_COMMIT_ANIMATION.equals(flagName);
+                || FLAG_ENABLE_CORRECTION_COMMIT_ANIMATION.equals(flagName)
+                || FLAG_FREE_CURSOR.equals(flagName)
+                || FLAG_FREE_CURSOR_LOCK_MODE.equals(flagName);
     }
 
     static boolean isWritingToolsV2Flag(String flagName) {
@@ -676,18 +683,6 @@ public final class GboardAiWritingToolsRuntime {
             if (FLAG_ENABLE_EMOJI_FREQUENT_RECENT_SWITCH_OPTION.equals(flagName)
                     && originalResult instanceof Boolean) {
                 return Boolean.FALSE;
-            }
-            if (GboardRoundedKeysSettings.isRoundedKeyPhenotypeFlag(flagName)
-                    && originalResult instanceof Boolean) {
-                if (GboardRoundedKeysSettings.isEnabled(context)) {
-                    if (!Boolean.TRUE.equals(originalResult)) {
-                        logLimited(FLAG_LOG_COUNT,
-                                "flag=" + flagName
-                                        + ", original=" + describe(originalResult)
-                                        + ", enforced=" + describe(Boolean.TRUE));
-                    }
-                    return Boolean.TRUE;
-                }
             }
             if (GboardGoogleSansSettings.isGoogleSansPhenotypeFlag(flagName)) {
                 boolean enabled = GboardGoogleSansSettings.isEnabled(context);
@@ -1113,9 +1108,10 @@ public final class GboardAiWritingToolsRuntime {
                 if (editor == null) editor = prefs.edit();
                 editor.putBoolean(PREF_KEY_CLIPBOARD_SCREENSHOT_ENABLED_AT_LEAST_ONCE, true);
             }
-            if (!prefs.contains(PREF_KEY_ENABLE_ENTITY_EXTRACTION)) {
+            if (!prefs.contains(PREF_KEY_ENABLE_ENTITY_EXTRACTION)
+                    || prefs.getBoolean(PREF_KEY_ENABLE_ENTITY_EXTRACTION, false)) {
                 if (editor == null) editor = prefs.edit();
-                editor.putBoolean(PREF_KEY_ENABLE_ENTITY_EXTRACTION, true);
+                editor.putBoolean(PREF_KEY_ENABLE_ENTITY_EXTRACTION, false);
             }
             if (!prefs.contains(PREF_KEY_JARVIS_CONSENT_HISTORY)) {
                 if (editor == null) editor = prefs.edit();

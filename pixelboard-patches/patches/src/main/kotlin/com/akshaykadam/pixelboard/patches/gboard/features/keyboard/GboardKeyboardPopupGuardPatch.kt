@@ -11,6 +11,8 @@ import com.akshaykadam.pixelboard.patches.gboard.shared.runtimeabi.RuntimeCallEm
 import com.akshaykadam.pixelboard.patches.gboard.shared.runtimeabi.RuntimeCallId
 import com.akshaykadam.pixelboard.patches.shared.BytecodePatchContext
 import com.akshaykadam.pixelboard.patches.shared.Constants.COMPATIBILITY_GBOARD
+import com.akshaykadam.pixelboard.patches.shared.Constants.GBOARD_18610_RELEASE
+import com.akshaykadam.pixelboard.patches.shared.Constants.GBOARD_1883_RELEASE
 import com.akshaykadam.pixelboard.patches.shared.ExternalLabel
 import com.akshaykadam.pixelboard.patches.shared.MutableMethod
 import com.akshaykadam.pixelboard.patches.shared.addInstruction
@@ -70,8 +72,75 @@ private val POPUP_GUARD_TARGETS = listOf(
             returnType = "V",
         ),
     ),
+    PopupGuardTarget(
+        handlerClass = "Ltpn;",
+        callbacksInterface = "Ltpo;",
+        actionDefClass = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;",
+        actionField = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->e:Lthd;",
+        alwaysShowPopupField = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->j:Z",
+        keyDatasField = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->f:Lzty;",
+        keyDatasSizeMethod = "Lzty;->size()I",
+        callbacksField = "Ltpn;->r:Ltpo;",
+        popupEnabledMethod = "Ltpo;->s()Z",
+        actionDefField = "Ltpn;->n:Lcom/google/android/libraries/inputmethod/metadata/ActionDef;",
+        actionDefIsValidMethod = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->d()Z",
+        endTraceMethod = "Landroid/os/Trace;->endSection()V",
+        handleActionMethod = GboardMethodTarget(
+            classType = "Ltpn;",
+            name = "n",
+            parameterTypes = listOf(
+                "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;",
+                "Z",
+                "Z",
+                "Z",
+                "J",
+                "I",
+            ),
+            returnType = "V",
+        ),
+        showPopupMethod = GboardMethodTarget(
+            classType = "Ltpn;",
+            name = "D",
+            parameterTypes = listOf("J"),
+            returnType = "V",
+        ),
+    ),
+    PopupGuardTarget(
+        handlerClass = "Lqmf;",
+        callbacksInterface = "Lqmg;",
+        actionDefClass = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;",
+        actionField = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->c:Lqdz;",
+        alwaysShowPopupField = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->h:Z",
+        keyDatasField = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->d:Lwyx;",
+        keyDatasSizeMethod = "Lwyx;->size()I",
+        callbacksField = "Lqmf;->s:Lqmg;",
+        popupEnabledMethod = "Lqmg;->r()Z",
+        actionDefField = "Lqmf;->o:Lcom/google/android/libraries/inputmethod/metadata/ActionDef;",
+        actionDefIsValidMethod = "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;->d()Z",
+        endTraceMethod = "Landroid/os/Trace;->endSection()V",
+        handleActionMethod = GboardMethodTarget(
+            classType = "Lqmf;",
+            name = "o",
+            parameterTypes = listOf(
+                "Lcom/google/android/libraries/inputmethod/metadata/ActionDef;",
+                "Z",
+                "Z",
+                "Z",
+                "J",
+                "I",
+            ),
+            returnType = "V",
+        ),
+        showPopupMethod = GboardMethodTarget(
+            classType = "Lqmf;",
+            name = "F",
+            parameterTypes = listOf("J"),
+            returnType = "V",
+        ),
+    ),
 )
 
+private val popupEnabledTarget18610 = GboardMethodTarget("Ltpk;", "s", emptyList(), "Z")
 private val popupEnabledTarget = GboardMethodTarget(
     classType = "Lqch;",
     name = "s",
@@ -86,35 +155,51 @@ internal val gboardKeyboardPopupGuardPatch = bytecodePatch(
     dependsOn(gboardPatchesExtensionCarrierPatch)
 
     execute {
-        findMutableMethodOrNull(popupEnabledTarget)?.readCurrentPopupPreference(this)
-        POPUP_GUARD_TARGETS.forEach { target ->
-            findMutableMethodOrNull(target.handleActionMethod)?.guardHandleActionPopup(target)
-            findMutableMethodOrNull(target.showPopupMethod)?.guardDirectShowPopup(target)
+        val version = packageMetadata.versionName
+        val (preference, store, storeBase) = when (version) {
+            GBOARD_1883_RELEASE -> Triple(GboardMethodTarget("Lqmd;", "r", emptyList(), "Z"), "Lqzm;", "Lcgm;")
+            GBOARD_18610_RELEASE -> Triple(popupEnabledTarget18610, "Lucq;", "Lceh;")
+            else -> Triple(popupEnabledTarget, "Lqpn;", "Lcei;")
         }
+        val preferenceId = if (version == GBOARD_1883_RELEASE) "0x7f140960" else "0x7f140948"
+        findMutableMethodOrNull(preference)?.readCurrentPopupPreference(this, preference, store, storeBase, preferenceId)
+        val target = when (version) {
+            GBOARD_1883_RELEASE -> POPUP_GUARD_TARGETS[2]
+            GBOARD_18610_RELEASE -> POPUP_GUARD_TARGETS[1]
+            else -> POPUP_GUARD_TARGETS[0]
+        }
+        findMutableMethodOrNull(target.handleActionMethod)?.guardHandleActionPopup(target)
+        findMutableMethodOrNull(target.showPopupMethod)?.guardDirectShowPopup(target)
     }
 }
 
-private fun MutableMethod.readCurrentPopupPreference(context: BytecodePatchContext) {
+private fun MutableMethod.readCurrentPopupPreference(
+    context: BytecodePatchContext,
+    target: GboardMethodTarget,
+    preferenceStore: String,
+    preferenceStoreBase: String,
+    preferenceId: String,
+) {
     val instructions = implementation?.instructions ?: return
-    if (implementation?.registerCount != 2 || instructions.firstOrNull()?.isFieldReference("Lqch;->B:Z") != true) return
+    if (implementation?.registerCount != 2 || instructions.firstOrNull()?.isFieldReference("${target.ownerDescriptor}->B:Z") != true) return
 
     // Read from Gboard's preference store even if the keyboard's cached value is stale.
     val getterName = "pixelBoardReadKeyPopupPreference"
-    popupEnabledTarget.installHelper(
+    target.installHelper(
         context,
         name = getterName,
         accessFlags = AccessFlags.PRIVATE.value,
         registerCount = 4,
         body = """
-            iget-object v0, p0, Lqch;->c:Lqpn;
-            const v1, 0x7f140948
+            iget-object v0, p0, ${target.ownerDescriptor}->c:$preferenceStore
+            const v1, $preferenceId
             const/4 v2, 0x0
-            invoke-virtual {v0, v1, v2}, Lcei;->x(IZ)Z
+            invoke-virtual {v0, v1, v2}, $preferenceStoreBase->x(IZ)Z
             move-result v0
             return v0
         """.trimIndent(),
     )
-    replaceInstruction(0, "invoke-direct {p0}, ${popupEnabledTarget.referenceNamed(getterName)}")
+    replaceInstruction(0, "invoke-direct {p0}, ${target.referenceNamed(getterName)}")
     addInstruction(1, "move-result v0")
 }
 

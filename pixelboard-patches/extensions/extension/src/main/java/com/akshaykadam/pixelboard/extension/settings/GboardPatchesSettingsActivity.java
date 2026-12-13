@@ -81,6 +81,10 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.VideoView;
 import com.akshaykadam.pixelboard.extension.advancedvoice.GboardAdvancedVoiceSettings;
+import com.akshaykadam.pixelboard.extension.keyboard.M3ExpressiveKeyTransitions;
+import com.akshaykadam.pixelboard.extension.keyboard.M3ExpressiveMotion;
+import com.akshaykadam.pixelboard.extension.keyboard.M3ExpressivePopupMotion;
+import com.akshaykadam.pixelboard.extension.keyboard.M3ExpressiveShapes;
 import com.akshaykadam.pixelboard.extension.rambler.GboardRamblerSettings;
 import com.akshaykadam.pixelboard.extension.writingtools.GboardAiWritingToolsSettings;
 import java.io.File;
@@ -159,6 +163,8 @@ public final class GboardPatchesSettingsActivity extends Activity
     private static final String DOCUMENT_READ_FAILED = "Failed to import file.";
     public static final String ACTION_UPDATES =
             "com.akshaykadam.pixelboard.action.UPDATES";
+    public static final String ACTION_SHARE =
+            "com.akshaykadam.pixelboard.action.SHARE";
     private boolean standaloneFeatureMode;
     private Palette palette;
     private FrameLayout toolbarView;
@@ -231,7 +237,9 @@ public final class GboardPatchesSettingsActivity extends Activity
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        setTheme(resolveActivityTheme());
+        boolean useLegacyThemeResources = !"18.8.3.1022711984-release-arm64-v8a"
+                .equals(targetPackageVersionName(getPackageName()));
+        setTheme(resolveActivityTheme(useLegacyThemeResources));
         try {
             int dynamicAttr = getResources().getIdentifier("dynamicColorThemeOverlay", "attr", getPackageName());
             if (dynamicAttr != 0) {
@@ -242,12 +250,14 @@ public final class GboardPatchesSettingsActivity extends Activity
             }
         } catch (Throwable ignored) {
         }
-        try {
-            int settingsOverlay = getResources().getIdentifier("style_0x7f1504f7", "style", getPackageName());
-            if (settingsOverlay != 0) {
-                getTheme().applyStyle(settingsOverlay, true);
+        if (useLegacyThemeResources) {
+            try {
+                int settingsOverlay = getResources().getIdentifier("style_0x7f1504f7", "style", getPackageName());
+                if (settingsOverlay != 0) {
+                    getTheme().applyStyle(settingsOverlay, true);
+                }
+            } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
         }
         super.onCreate(savedInstanceState);
         try {
@@ -409,10 +419,19 @@ public final class GboardPatchesSettingsActivity extends Activity
         }
     }
 
+    private AlertDialog.Builder createAlertDialogBuilder() {
+        boolean dark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        int dialogTheme = dark
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert;
+        return new AlertDialog.Builder(this, dialogTheme);
+    }
+
     private void showUnsupportedDeveloperOptionsPackageDialog(String packageName,
             int headerKeyResourceId) {
         String safePackageName = packageName == null ? "" : packageName;
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = createAlertDialogBuilder()
                 .setTitle(R.string.gboard_patches_developer_options_package_warning_title)
                 .setMessage(GboardSettingsText.format(
                         this,
@@ -495,89 +514,161 @@ public final class GboardPatchesSettingsActivity extends Activity
     public void showChoiceDialog(String title, String[] labels, String[] values,
             String currentValue, String customValue, Runnable customAction,
             GboardPatchesSettingsContract.StringValueConsumer valueConsumer) {
+        if (labels == null || values == null || labels.length == 0 || labels.length != values.length) {
+            return;
+        }
         int checkedIndex = resolveCheckedIndex(values, currentValue);
         final Runnable[] pendingSelectionAction = new Runnable[1];
-        ListAdapter adapter = new ArrayAdapter<String>(this, 0, labels) {
-            @Override
-            public View getView(int position, View convertView, ViewGroup parent) {
-                AccessibleRow row;
-                RadioButton radio;
-                TextView label;
-                if (convertView instanceof AccessibleRow) {
-                    row = (AccessibleRow) convertView;
-                    radio = (RadioButton) row.getChildAt(0);
-                    label = (TextView) row.getChildAt(1);
-                } else {
-                    row = new AccessibleRow(getContext());
-                    row.setOrientation(LinearLayout.HORIZONTAL);
-                    row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.setPadding(dp(20), dp(12), dp(20), dp(12));
-                    row.setMinimumHeight(dp(48));
 
-                    radio = new RadioButton(getContext());
-                    radio.setClickable(false);
-                    radio.setFocusable(false);
-                    row.describeAs(radio, RadioButton.class);
-                    ColorStateList radioTint = new ColorStateList(
-                            new int[][] {
-                                    new int[] { android.R.attr.state_checked },
-                                    new int[] { -android.R.attr.state_checked }
-                            },
-                            new int[] {
-                                    palette.accent,
-                                    blendAlpha(palette.textSecondary, 0.6f)
-                            });
-                    radio.setButtonTintList(radioTint);
-                    row.addView(radio, new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT));
+        // Build a self-contained Material 3 Expressive Dialog instead of framework
+        // AlertDialog so Gboard's settings theme overlay can never break AlertController.
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
 
-                    label = new TextView(getContext());
-                    label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-                    label.setTextColor(palette.textPrimary);
-                    label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-                        label.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-                    }
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            0,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            1f);
-                    lp.leftMargin = dp(16);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-                        lp.setMarginStart(dp(16));
-                    }
-                    label.setLayoutParams(lp);
-                    row.addView(label);
-                }
-                label.setText(getItem(position));
-                radio.setChecked(position == checkedIndex);
-                return row;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(buildCardDrawable(palette.surfaceAlt, palette.surfaceStroke, dp(28)));
+        card.setPadding(dp(16), dp(22), dp(16), dp(14));
+
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(palette.textPrimary);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleView.setPadding(dp(8), 0, dp(8), dp(12));
+        card.addView(titleView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout listContainer = new LinearLayout(this);
+        listContainer.setOrientation(LinearLayout.VERTICAL);
+
+        ColorStateList radioTint = new ColorStateList(
+                new int[][] {
+                        new int[] { android.R.attr.state_checked },
+                        new int[] { -android.R.attr.state_checked }
+                },
+                new int[] {
+                        palette.accent,
+                        blendAlpha(palette.textSecondary, 0.6f)
+                });
+
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            boolean selected = (i == checkedIndex);
+            AccessibleRow row = new AccessibleRow(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(14), dp(12), dp(14), dp(12));
+            row.setMinimumHeight(dp(50));
+            if (selected) {
+                row.setBackground(buildInteractiveButtonDrawable(
+                        blendAlpha(palette.accent, 0.14f), 0, dp(16)));
+            } else {
+                row.setBackground(buildRippleDrawable(dp(16)));
             }
-        };
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setSingleChoiceItems(adapter, checkedIndex, (dialogInterface, which) -> {
-                    if (which < 0 || which >= values.length) {
-                        return;
-                    }
-                    String selectedValue = values[which];
-                    pendingSelectionAction[0] = () -> runSafely(
-                            "handle choice dialog selection",
-                            () -> {
-                                if (customValue != null
-                                        && customAction != null
-                                        && customValue.equals(selectedValue)) {
-                                    customAction.run();
-                                } else {
-                                    valueConsumer.accept(selectedValue);
-                                    renderCurrentScreenSafely();
-                                }
-                            });
-                    dialogInterface.dismiss();
-                })
-                .setNegativeButton(text(R.string.gboard_patches_dialog_cancel), null)
-                .create();
+            M3ExpressiveSettingsUi.attachPressSpring(row);
+
+            RadioButton radio = new RadioButton(this);
+            radio.setClickable(false);
+            radio.setFocusable(false);
+            radio.setChecked(selected);
+            radio.setButtonTintList(radioTint);
+            row.describeAs(radio, RadioButton.class);
+            row.addView(radio, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            TextView label = new TextView(this);
+            label.setText(labels[i]);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            label.setTextColor(selected ? palette.accent : palette.textPrimary);
+            if (selected) {
+                label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            }
+            label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+                label.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f);
+            lp.leftMargin = dp(12);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+                lp.setMarginStart(dp(12));
+            }
+            row.addView(label, lp);
+
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setOnClickListener(v -> {
+                String selectedValue = values[index];
+                pendingSelectionAction[0] = () -> runSafely(
+                        "handle choice dialog selection",
+                        () -> {
+                            if (customValue != null
+                                    && customAction != null
+                                    && customValue.equals(selectedValue)) {
+                                customAction.run();
+                            } else {
+                                valueConsumer.accept(selectedValue);
+                                renderCurrentScreenSafely();
+                            }
+                        });
+                dialog.dismiss();
+            });
+
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowParams.bottomMargin = dp(4);
+            listContainer.addView(row, rowParams);
+        }
+
+        scroll.addView(listContainer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f);
+        card.addView(scroll, scrollParams);
+
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        footer.setPadding(0, dp(8), 0, 0);
+
+        TextView cancelButton = new TextView(this);
+        cancelButton.setText(text(R.string.gboard_patches_dialog_cancel));
+        cancelButton.setTextColor(palette.accent);
+        cancelButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        cancelButton.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        cancelButton.setPadding(dp(16), dp(10), dp(16), dp(10));
+        cancelButton.setBackground(buildRippleDrawable(dp(20)));
+        cancelButton.setClickable(true);
+        cancelButton.setFocusable(true);
+        cancelButton.setOnClickListener(v -> dialog.dismiss());
+        footer.addView(cancelButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        card.addView(footer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout outer = new FrameLayout(this);
+        outer.setPadding(dp(20), dp(24), dp(20), dp(24));
+        outer.addView(card, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        dialog.setContentView(outer);
         dialog.setOnDismissListener(ignored -> {
             Runnable action = pendingSelectionAction[0];
             pendingSelectionAction[0] = null;
@@ -588,9 +679,15 @@ public final class GboardPatchesSettingsActivity extends Activity
             postToDecorView(action);
         });
         try {
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
             dialog.show();
             onManagedDialogShown();
-            tintDialogButtons(dialog);
+            M3ExpressiveSettingsUi.animateDialogEntrance(dialog, this);
         } catch (Throwable throwable) {
             Log.w(TAG, "Failed to show choice dialog", throwable);
         }
@@ -609,7 +706,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         }
         boolean[] selected = initiallySelected.clone();
         final Runnable[] pendingAction = new Runnable[1];
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+        AlertDialog.Builder builder = createAlertDialogBuilder()
                 .setTitle(title)
                 .setMultiChoiceItems(labels, selected,
                         (ignored, which, checked) -> {
@@ -670,7 +767,7 @@ public final class GboardPatchesSettingsActivity extends Activity
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = createAlertDialogBuilder()
                 .setTitle(title)
                 .setView(container)
                 .setPositiveButton(text(R.string.gboard_patches_dialog_save), null)
@@ -726,7 +823,7 @@ public final class GboardPatchesSettingsActivity extends Activity
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = createAlertDialogBuilder()
                 .setTitle(title)
                 .setView(container)
                 .setPositiveButton(text(R.string.gboard_patches_dialog_save), null)
@@ -855,7 +952,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         }
         scrollView.addView(container);
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = createAlertDialogBuilder()
                 .setTitle(previewSpec.getTitle())
                 .setView(scrollView)
                 .setPositiveButton(text(R.string.gboard_patches_dialog_close), null)
@@ -1618,21 +1715,23 @@ public final class GboardPatchesSettingsActivity extends Activity
         }
     }
 
-    private int resolveActivityTheme() {
-        try {
-            int expressiveTheme = getResources().getIdentifier(
-                    Build.VERSION.SDK_INT >= 36 ? "style_0x7f150337" : "style_0x7f150336",
-                    "style", getPackageName());
-            if (expressiveTheme == 0) {
-                expressiveTheme = getResources().getIdentifier("style_0x7f150336", "style", getPackageName());
+    private int resolveActivityTheme(boolean useLegacyThemeResources) {
+        if (useLegacyThemeResources) {
+            try {
+                int expressiveTheme = getResources().getIdentifier(
+                        Build.VERSION.SDK_INT >= 36 ? "style_0x7f150337" : "style_0x7f150336",
+                        "style", getPackageName());
+                if (expressiveTheme == 0) {
+                    expressiveTheme = getResources().getIdentifier("style_0x7f150336", "style", getPackageName());
+                }
+                if (expressiveTheme == 0) {
+                    expressiveTheme = getResources().getIdentifier("style_0x7f150337", "style", getPackageName());
+                }
+                if (expressiveTheme != 0) {
+                    return expressiveTheme;
+                }
+            } catch (Throwable ignored) {
             }
-            if (expressiveTheme == 0) {
-                expressiveTheme = getResources().getIdentifier("style_0x7f150337", "style", getPackageName());
-            }
-            if (expressiveTheme != 0) {
-                return expressiveTheme;
-            }
-        } catch (Throwable ignored) {
         }
         try {
             ActivityInfo info = getPackageManager().getActivityInfo(
@@ -2848,11 +2947,15 @@ public final class GboardPatchesSettingsActivity extends Activity
                             null, Collections.singletonList(primaryAction))));
             screenActionContainer.setVisibility(View.VISIBLE);
         }
+        int previousDepth = appliedScreenDepth;
         int requestedScrollY = consumeRequestedScrollPositionOnNextScreenApply();
         if (requestedScrollY >= 0) {
             scrollContentToPositionAfterLayout(requestedScrollY);
         }
         restoreAccessibilityFocus(screenDepth);
+        if (previousDepth != screenDepth) {
+            M3ExpressiveSettingsUi.animateSectionEntrance(panelContainer, this);
+        }
     }
 
     /**
@@ -2943,10 +3046,16 @@ public final class GboardPatchesSettingsActivity extends Activity
         if (intent == null) {
             return false;
         }
+        standaloneFeatureMode = false;
+        if (ACTION_SHARE.equals(intent.getAction())) {
+            GboardPatchesSettingsProvider.sharePixelBoardApk(this);
+            finish();
+            return true;
+        }
         if (ACTION_UPDATES.equals(intent.getAction())) {
-            standaloneFeatureMode = true;
             for (GboardPatchesSettingsContract.Feature feature : features) {
                 if (feature instanceof PixelBoardUpdateFeature) {
+                    standaloneFeatureMode = true;
                     List<GboardPatchesSettingsContract.Feature> path =
                             Collections.singletonList(feature);
                     runOnUiThread(() -> {
@@ -2958,8 +3067,6 @@ public final class GboardPatchesSettingsActivity extends Activity
                     return true;
                 }
             }
-        } else {
-            standaloneFeatureMode = false;
         }
         if (restoreNavigationPathFromIntent(intent)) {
             return true;
@@ -3126,7 +3233,6 @@ public final class GboardPatchesSettingsActivity extends Activity
             }
         }
         if (patchesPrefs != null) {
-            GboardRoundedKeysSettings.ensureDefaults(context, patchesPrefs);
             GboardGoogleSansSettings.ensureDefaults(context, patchesPrefs);
             GboardUndoSettings.ensureDefaults(context, patchesPrefs);
             GboardExpressiveLookSettings.ensureDefaults(context, patchesPrefs);
@@ -3139,15 +3245,25 @@ public final class GboardPatchesSettingsActivity extends Activity
         boolean advancedVoiceEnabled = voicePrefs == null
                 || GboardAdvancedVoiceSettings.readEnabled(voicePrefs);
         boolean ramblerEnabled = GboardRamblerSettings.isRamblerEnabled(context);
-        boolean verbatimModeEnabled = GboardRamblerSettings.isVerbatimModeEnabled(context);
-        boolean roundedKeysEnabled = patchesPrefs == null
-                || GboardRoundedKeysSettings.readEnabled(patchesPrefs);
         boolean expressiveLookEnabled = patchesPrefs == null
                 || GboardExpressiveLookSettings.readEnabled(patchesPrefs);
+        boolean keyBounceEnabled = patchesPrefs == null
+                || GboardExpressiveLookSettings.readKeyBounceEnabled(patchesPrefs);
+        M3ExpressiveKeyTransitions.LayoutTransitionPreset layoutTransitionPreset =
+                M3ExpressiveKeyTransitions.LayoutTransitionPreset.fromId(
+                        GboardExpressiveLookSettings.readLayoutTransition(patchesPrefs));
+        M3ExpressiveShapes.ToolbarShapePreset toolbarShapePreset =
+                M3ExpressiveShapes.ToolbarShapePreset.fromId(
+                        GboardExpressiveLookSettings.readToolbarShape(patchesPrefs));
+        boolean voiceRotationEnabled = patchesPrefs == null
+                || GboardExpressiveLookSettings.readVoiceRotation(patchesPrefs);
+        M3ExpressivePopupMotion.PopupAnimPreset popupAnimPreset =
+                M3ExpressivePopupMotion.PopupAnimPreset.fromId(
+                        GboardExpressiveLookSettings.readPopupAnimStyle(patchesPrefs));
+        boolean popupShapeEnabled = patchesPrefs == null
+                || GboardExpressiveLookSettings.readPopupShape(patchesPrefs);
         boolean frequentEmojisEnabled = patchesPrefs != null
                 && GboardEmojiSettings.readFrequentEmojisEnabled(patchesPrefs);
-        boolean skipDuplicateLanguagePairs = patchesPrefs != null
-                && GboardLanguageCycleSettings.readSkipDuplicatePairs(patchesPrefs);
 
         List<GboardPatchesSettingsContract.Row> writingToolsRows =
                 new ArrayList<GboardPatchesSettingsContract.Row>();
@@ -3191,8 +3307,8 @@ public final class GboardPatchesSettingsActivity extends Activity
                 }));
 
         ramblerRows.add(new GboardPatchesSettingsContract.ToggleRow(
-                "Use Rambler AI Dictation",
-                "Route voice typing through Gemini Rambler. Turn off to use classic Gboard Voice Typing without AI rewriting or summarizing.",
+                GboardSettingsText.get(context, R.string.gboard_patches_rambler_use_dictation_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_rambler_use_dictation_summary),
                 advancedVoiceEnabled,
                 ramblerEnabled,
                 value -> {
@@ -3200,28 +3316,8 @@ public final class GboardPatchesSettingsActivity extends Activity
                     renderCurrentScreenSafely();
                 }));
 
-        ramblerRows.add(new GboardPatchesSettingsContract.ToggleRow(
-                "Verbatim Dictation Mode",
-                "Transcribe exact spoken words, repetitions, and sentence structure without summarizing, rephrasing, or dropping details.",
-                advancedVoiceEnabled && ramblerEnabled,
-                verbatimModeEnabled,
-                value -> GboardRamblerSettings.writeVerbatimModeEnabled(context, value)));
-
         List<GboardPatchesSettingsContract.Row> uiRows =
                 new ArrayList<GboardPatchesSettingsContract.Row>();
-
-        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
-                GboardSettingsText.get(context, R.string.gboard_patches_rounded_keys_enabled_title),
-                GboardSettingsText.get(context, R.string.gboard_patches_rounded_keys_enabled_summary),
-                true,
-                roundedKeysEnabled,
-                value -> {
-                    if (patchesPrefs != null) {
-                        GboardRoundedKeysSettings.writeEnabled(patchesPrefs, value);
-                        GboardRoundedKeysSettings.applyToGboardPreferences(context, value);
-                        renderCurrentScreenSafely();
-                    }
-                }));
 
         uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
                 GboardSettingsText.get(context, R.string.gboard_patches_expressive_look_title),
@@ -3229,8 +3325,95 @@ public final class GboardPatchesSettingsActivity extends Activity
                 true,
                 expressiveLookEnabled,
                 value -> {
+                    if (GboardExpressiveLookSettings.writeEnabled(patchesPrefs, value)) {
+                        GboardRoundedKeysSettings.applyToGboardPreferences(context, value);
+                        renderCurrentScreenSafely();
+                    }
+                }));
+
+        uiRows.add(new GboardPatchesSettingsContract.SelectorRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_layout_transition_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_layout_transition_summary),
+                layoutTransitionPreset.label,
+                expressiveLookEnabled,
+                () -> showChoiceDialog(
+                        GboardSettingsText.get(context, R.string.gboard_patches_expressive_layout_transition_title),
+                        M3ExpressiveKeyTransitions.LayoutTransitionPreset.allLabels(),
+                        M3ExpressiveKeyTransitions.LayoutTransitionPreset.allIds(),
+                        layoutTransitionPreset.id,
+                        null,
+                        null,
+                        selected -> {
+                            if (patchesPrefs != null) {
+                                GboardExpressiveLookSettings.writeLayoutTransition(patchesPrefs, selected);
+                            }
+                        })));
+
+        uiRows.add(new GboardPatchesSettingsContract.SelectorRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_toolbar_shape_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_toolbar_shape_summary),
+                toolbarShapePreset.label,
+                expressiveLookEnabled,
+                () -> showChoiceDialog(
+                        GboardSettingsText.get(context, R.string.gboard_patches_expressive_toolbar_shape_title),
+                        M3ExpressiveShapes.ToolbarShapePreset.allLabels(),
+                        M3ExpressiveShapes.ToolbarShapePreset.allIds(),
+                        toolbarShapePreset.id,
+                        null,
+                        null,
+                        selected -> {
+                            if (patchesPrefs != null) {
+                                GboardExpressiveLookSettings.writeToolbarShape(patchesPrefs, selected);
+                            }
+                        })));
+
+        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_voice_rotation_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_voice_rotation_summary),
+                expressiveLookEnabled,
+                voiceRotationEnabled,
+                value -> {
                     if (patchesPrefs != null) {
-                        GboardExpressiveLookSettings.writeEnabled(patchesPrefs, value);
+                        GboardExpressiveLookSettings.writeVoiceRotation(patchesPrefs, value);
+                    }
+                }));
+
+        uiRows.add(new GboardPatchesSettingsContract.SelectorRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_popup_anim_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_popup_anim_summary),
+                popupAnimPreset.label,
+                expressiveLookEnabled,
+                () -> showChoiceDialog(
+                        GboardSettingsText.get(context, R.string.gboard_patches_expressive_popup_anim_title),
+                        M3ExpressivePopupMotion.PopupAnimPreset.allLabels(),
+                        M3ExpressivePopupMotion.PopupAnimPreset.allIds(),
+                        popupAnimPreset.id,
+                        null,
+                        null,
+                        selected -> {
+                            if (patchesPrefs != null) {
+                                GboardExpressiveLookSettings.writePopupAnimStyle(patchesPrefs, selected);
+                            }
+                        })));
+
+        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_popup_shape_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_expressive_popup_shape_summary),
+                expressiveLookEnabled,
+                popupShapeEnabled,
+                value -> {
+                    if (patchesPrefs != null) {
+                        GboardExpressiveLookSettings.writePopupShape(patchesPrefs, value);
+                    }
+                }));
+
+        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
+                GboardSettingsText.get(context, R.string.gboard_patches_key_bounce_title),
+                GboardSettingsText.get(context, R.string.gboard_patches_key_bounce_summary),
+                expressiveLookEnabled,
+                keyBounceEnabled,
+                value -> {
+                    if (GboardExpressiveLookSettings.writeKeyBounceEnabled(patchesPrefs, value)) {
                         renderCurrentScreenSafely();
                     }
                 }));
@@ -3247,22 +3430,17 @@ public final class GboardPatchesSettingsActivity extends Activity
                     }
                 }));
 
-        uiRows.add(new GboardPatchesSettingsContract.ToggleRow(
-                GboardSettingsText.get(context, R.string.gboard_patches_language_cycle_skip_duplicates_title),
-                GboardSettingsText.get(context, R.string.gboard_patches_language_cycle_skip_duplicates_summary),
-                true,
-                skipDuplicateLanguagePairs,
-                value -> {
-                    if (patchesPrefs != null) {
-                        GboardLanguageCycleSettings.writeSkipDuplicatePairs(patchesPrefs, value);
-                    }
-                }));
-
         List<GboardPatchesSettingsContract.Section> sections =
                 new ArrayList<GboardPatchesSettingsContract.Section>();
-        sections.add(new GboardPatchesSettingsContract.Section("Writing Tools", writingToolsRows));
-        sections.add(new GboardPatchesSettingsContract.Section("Rambler & Voice", ramblerRows));
-        sections.add(new GboardPatchesSettingsContract.Section("UI & Keyboard", uiRows));
+        sections.add(new GboardPatchesSettingsContract.Section(
+                GboardSettingsText.get(context, R.string.gboard_patches_section_writing_tools),
+                writingToolsRows));
+        sections.add(new GboardPatchesSettingsContract.Section(
+                GboardSettingsText.get(context, R.string.gboard_patches_section_rambler_voice),
+                ramblerRows));
+        sections.add(new GboardPatchesSettingsContract.Section(
+                GboardSettingsText.get(context, R.string.gboard_patches_section_ui_keyboard),
+                uiRows));
 
         return new GboardPatchesSettingsContract.Screen(
                 GboardSettingsText.get(context, R.string.gboard_patches_activity_title),
@@ -3302,6 +3480,13 @@ public final class GboardPatchesSettingsActivity extends Activity
                 () -> showLanguageDialog(host)));
         List<GboardPatchesSettingsContract.Row> aboutRows =
                 new ArrayList<GboardPatchesSettingsContract.Row>();
+        if (isReleaseApkSharingAvailable(context)) {
+            aboutRows.add(new GboardPatchesSettingsContract.CommandRow(
+                    GboardSettingsText.get(context, R.string.gboard_patches_share_apk_title),
+                    GboardSettingsText.get(context, R.string.gboard_patches_share_apk_summary),
+                    true,
+                    () -> GboardPatchesSettingsProvider.sharePixelBoardApk(context)));
+        }
         aboutRows.add(new GboardPatchesSettingsContract.CommandRow(
                 GboardSettingsText.get(context, R.string.gboard_patches_about_author_title),
                 aboutAuthor,
@@ -3332,6 +3517,11 @@ public final class GboardPatchesSettingsActivity extends Activity
                                 GboardSettingsText.get(context,
                                         R.string.gboard_patches_section_preferences),
                                 preferenceRows)));
+    }
+
+    private static boolean isReleaseApkSharingAvailable(Context context) {
+        return context != null && context.getResources().getIdentifier(
+                "pixelboard_patches_updates_title", "string", context.getPackageName()) != 0;
     }
 
     private static void showLanguageDialog(GboardPatchesSettingsContract.FeatureHost host) {
@@ -3711,6 +3901,8 @@ public final class GboardPatchesSettingsActivity extends Activity
                             || titleStr.startsWith("Download")
                             || titleStr.startsWith("Install"))) {
                 trailingDownloadButton = true;
+            } else if (rowModel.isAnimating() && GboardExpressiveLookSettings.isEnabled(this)) {
+                icon = new M3ExpressiveSettingsUi.MorphingLoadingDrawable(palette.accent);
             } else {
                 icon = createSyncIcon(palette.accent);
             }
@@ -3728,7 +3920,23 @@ public final class GboardPatchesSettingsActivity extends Activity
             row.addView(iconView, iconParams);
 
             if (rowModel.isAnimating()) {
-                startRowIconAnimation(iconView);
+                if (icon instanceof M3ExpressiveSettingsUi.MorphingLoadingDrawable) {
+                    final M3ExpressiveSettingsUi.MorphingLoadingDrawable morphIcon =
+                            (M3ExpressiveSettingsUi.MorphingLoadingDrawable) icon;
+                    morphIcon.start();
+                    iconView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                        @Override
+                        public void onViewAttachedToWindow(View v) {
+                        }
+
+                        @Override
+                        public void onViewDetachedFromWindow(View v) {
+                            morphIcon.stop();
+                        }
+                    });
+                } else {
+                    startRowIconAnimation(iconView);
+                }
             }
         }
 
@@ -3737,6 +3945,23 @@ public final class GboardPatchesSettingsActivity extends Activity
         TextView summaryView = buildRowSummary(rowModel.getSummary(), false);
         textColumn.addView(titleView);
         textColumn.addView(summaryView);
+        if (rowModel.isAnimating() && GboardExpressiveLookSettings.isEnabled(this)
+                && rowModel instanceof GboardPatchesSettingsContract.PrimaryCommandRow) {
+            int pct = M3ExpressiveSettingsUi.parseProgressPercent(rowModel.getTitle());
+            CharSequence cmdTitle = rowModel.getTitle();
+            boolean isDownloading = pct >= 0
+                    || (cmdTitle != null && cmdTitle.toString().startsWith("Downloading"));
+            if (isDownloading) {
+                M3ExpressiveSettingsUi.WavyProgressView wavyBar =
+                        new M3ExpressiveSettingsUi.WavyProgressView(
+                                this, palette.accent, blendAlpha(palette.accent, 0.22f));
+                wavyBar.setProgressFraction(pct >= 0 ? pct / 100f : -1f);
+                LinearLayout.LayoutParams wavyParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(10));
+                wavyParams.topMargin = dp(8);
+                textColumn.addView(wavyBar, wavyParams);
+            }
+        }
         row.addView(textColumn);
         View previewButton = buildPreviewButton(rowModel);
         if (previewButton != null) {
@@ -4138,6 +4363,7 @@ public final class GboardPatchesSettingsActivity extends Activity
                 actionButton.setPadding(dp(18), dp(12), dp(18), dp(12));
                 actionButton.setClickable(true);
                 actionButton.setFocusable(true);
+                M3ExpressiveSettingsUi.attachPressSpring(actionButton);
                 actionButton.setOnClickListener(v -> {
                     if (commandRow.getAction() != null) {
                         commandRow.getAction().run();
@@ -4338,6 +4564,9 @@ public final class GboardPatchesSettingsActivity extends Activity
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean isChecked = false;
         private boolean isEnabled = true;
+        private float checkedFraction = 0f;
+        private boolean stateInitialized = false;
+        private ValueAnimator trackAnimator;
 
         Material3SwitchTrackDrawable() {
             fillPaint.setStyle(Paint.Style.FILL);
@@ -4362,10 +4591,36 @@ public final class GboardPatchesSettingsActivity extends Activity
                     enabled = true;
                 }
             }
-            if (isChecked != checked || isEnabled != enabled) {
+            if (!stateInitialized) {
+                stateInitialized = true;
                 isChecked = checked;
                 isEnabled = enabled;
+                checkedFraction = checked ? 1f : 0f;
                 invalidateSelf();
+                return true;
+            }
+            if (isChecked != checked || isEnabled != enabled) {
+                boolean checkedChanged = isChecked != checked;
+                isChecked = checked;
+                isEnabled = enabled;
+                if (checkedChanged && GboardExpressiveLookSettings.isEnabled(GboardPatchesSettingsActivity.this)
+                        && M3ExpressiveMotion.shouldAnimate(GboardPatchesSettingsActivity.this)) {
+                    if (trackAnimator != null) {
+                        trackAnimator.cancel();
+                    }
+                    ValueAnimator anim = ValueAnimator.ofFloat(checkedFraction, checked ? 1f : 0f);
+                    anim.setDuration(M3ExpressiveMotion.DURATION_EFFECTS_FAST_MS + 40L);
+                    anim.setInterpolator(M3ExpressiveMotion.effectsFast());
+                    anim.addUpdateListener(a -> {
+                        checkedFraction = (Float) a.getAnimatedValue();
+                        invalidateSelf();
+                    });
+                    trackAnimator = anim;
+                    anim.start();
+                } else {
+                    checkedFraction = checked ? 1f : 0f;
+                    invalidateSelf();
+                }
                 return true;
             }
             return false;
@@ -4375,13 +4630,10 @@ public final class GboardPatchesSettingsActivity extends Activity
         public void draw(Canvas canvas) {
             Rect bounds = getBounds();
             float radius = bounds.height() / 2f;
-            if (isChecked) {
-                fillPaint.setColor(isEnabled ? palette.accent : blendAlpha(palette.accent, 0.38f));
-                canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom, radius, radius, fillPaint);
-            } else {
-                fillPaint.setColor(isEnabled ? palette.switchTrackUnchecked : blendAlpha(palette.switchTrackUnchecked, 0.38f));
-                canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom, radius, radius, fillPaint);
-            }
+            int uncheckedColor = isEnabled ? palette.switchTrackUnchecked : blendAlpha(palette.switchTrackUnchecked, 0.38f);
+            int checkedColor = isEnabled ? palette.accent : blendAlpha(palette.accent, 0.38f);
+            fillPaint.setColor(blendColors(uncheckedColor, checkedColor, checkedFraction));
+            canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom, radius, radius, fillPaint);
         }
 
         @Override
@@ -4417,7 +4669,12 @@ public final class GboardPatchesSettingsActivity extends Activity
         private final Paint checkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path checkPath = new Path();
         private boolean isChecked = false;
+        private boolean isPressed = false;
         private boolean isEnabled = true;
+        private boolean stateInitialized = false;
+        private float checkedFraction = 0f;
+        private float thumbRadiusDp = 8f;
+        private ValueAnimator thumbAnimator;
 
         Material3SwitchThumbDrawable() {
             thumbPaint.setStyle(Paint.Style.FILL);
@@ -4435,19 +4692,65 @@ public final class GboardPatchesSettingsActivity extends Activity
         @Override
         protected boolean onStateChange(int[] state) {
             boolean checked = false;
+            boolean pressed = false;
             boolean enabled = false;
             for (int s : state) {
                 if (s == android.R.attr.state_checked) {
                     checked = true;
                 }
+                if (s == android.R.attr.state_pressed) {
+                    pressed = true;
+                }
                 if (s == android.R.attr.state_enabled) {
                     enabled = true;
                 }
             }
-            if (isChecked != checked || isEnabled != enabled) {
+            float targetRadius = pressed ? 13.5f : (checked ? 12f : 8f);
+            float targetChecked = checked ? 1f : 0f;
+            if (!stateInitialized) {
+                stateInitialized = true;
                 isChecked = checked;
+                isPressed = pressed;
                 isEnabled = enabled;
+                thumbRadiusDp = targetRadius;
+                checkedFraction = targetChecked;
                 invalidateSelf();
+                return true;
+            }
+            if (isChecked != checked || isPressed != pressed || isEnabled != enabled) {
+                boolean animate = (isChecked != checked || isPressed != pressed)
+                        && GboardExpressiveLookSettings.isEnabled(GboardPatchesSettingsActivity.this)
+                        && M3ExpressiveMotion.shouldAnimate(GboardPatchesSettingsActivity.this);
+                isChecked = checked;
+                isPressed = pressed;
+                isEnabled = enabled;
+                if (thumbAnimator != null) {
+                    thumbAnimator.cancel();
+                    thumbAnimator = null;
+                }
+                if (animate) {
+                    float startR = thumbRadiusDp;
+                    float startC = checkedFraction;
+                    ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
+                    anim.setDuration(pressed
+                            ? M3ExpressiveMotion.DURATION_PRESS_IN_MS + 35L
+                            : M3ExpressiveMotion.DURATION_FAST_SPATIAL_MS);
+                    anim.setInterpolator(pressed
+                            ? M3ExpressiveMotion.pressIn()
+                            : M3ExpressiveMotion.spatialFast());
+                    anim.addUpdateListener(a -> {
+                        float f = (Float) a.getAnimatedValue();
+                        thumbRadiusDp = Math.max(6f, startR + (targetRadius - startR) * f);
+                        checkedFraction = Math.max(0f, Math.min(1f, startC + (targetChecked - startC) * f));
+                        invalidateSelf();
+                    });
+                    thumbAnimator = anim;
+                    anim.start();
+                } else {
+                    thumbRadiusDp = targetRadius;
+                    checkedFraction = targetChecked;
+                    invalidateSelf();
+                }
                 return true;
             }
             return false;
@@ -4460,19 +4763,20 @@ public final class GboardPatchesSettingsActivity extends Activity
             float cy = bounds.exactCenterY();
             float density = getResources().getDisplayMetrics().density;
 
-            if (isChecked) {
-                thumbPaint.setColor(isEnabled ? palette.onPrimary : blendAlpha(palette.onPrimary, 0.6f));
-                canvas.drawCircle(cx, cy, 12f * density, thumbPaint);
+            int uncheckedColor = isEnabled ? palette.switchThumbUnchecked : blendAlpha(palette.switchThumbUnchecked, 0.38f);
+            int checkedColor = isEnabled ? palette.onPrimary : blendAlpha(palette.onPrimary, 0.6f);
+            thumbPaint.setColor(blendColors(uncheckedColor, checkedColor, checkedFraction));
+            canvas.drawCircle(cx, cy, thumbRadiusDp * density, thumbPaint);
 
-                checkPaint.setColor(isEnabled ? palette.accent : blendAlpha(palette.accent, 0.6f));
+            if (checkedFraction > 0.05f) {
+                int checkColor = isEnabled ? palette.accent : blendAlpha(palette.accent, 0.6f);
+                checkPaint.setColor(blendAlpha(checkColor, checkedFraction));
+                float scale = 0.7f + 0.3f * checkedFraction;
                 checkPath.reset();
-                checkPath.moveTo(cx - (4.2f * density), cy - (0.2f * density));
-                checkPath.lineTo(cx - (1.2f * density), cy + (3.0f * density));
-                checkPath.lineTo(cx + (4.5f * density), cy - (3.2f * density));
+                checkPath.moveTo(cx - (4.2f * density * scale), cy - (0.2f * density * scale));
+                checkPath.lineTo(cx - (1.2f * density * scale), cy + (3.0f * density * scale));
+                checkPath.lineTo(cx + (4.5f * density * scale), cy - (3.2f * density * scale));
                 canvas.drawPath(checkPath, checkPaint);
-            } else {
-                thumbPaint.setColor(isEnabled ? palette.switchThumbUnchecked : blendAlpha(palette.switchThumbUnchecked, 0.38f));
-                canvas.drawCircle(cx, cy, 8f * density, thumbPaint);
             }
         }
 
@@ -4502,6 +4806,15 @@ public final class GboardPatchesSettingsActivity extends Activity
         public int getOpacity() {
             return PixelFormat.TRANSLUCENT;
         }
+    }
+
+    private static int blendColors(int from, int to, float fraction) {
+        float t = Math.max(0f, Math.min(1f, fraction));
+        int a = Math.round(Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t);
+        int r = Math.round(Color.red(from) + (Color.red(to) - Color.red(from)) * t);
+        int g = Math.round(Color.green(from) + (Color.green(to) - Color.green(from)) * t);
+        int b = Math.round(Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t);
+        return Color.argb(a, r, g, b);
     }
 
     private void runSafely(String operationName, Runnable action) {
@@ -4547,6 +4860,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         row.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        M3ExpressiveSettingsUi.attachPressSpring(row);
         return row;
     }
 
@@ -4561,6 +4875,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         row.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        M3ExpressiveSettingsUi.attachPressSpring(row);
         return row;
     }
 
@@ -4896,7 +5211,7 @@ public final class GboardPatchesSettingsActivity extends Activity
     }
 
     private void showConfirmDialog(String title, String message, Runnable confirmAction) {
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = createAlertDialogBuilder()
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton(text(R.string.gboard_patches_confirm_action),

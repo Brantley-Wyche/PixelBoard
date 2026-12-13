@@ -10,6 +10,7 @@ package com.akshaykadam.pixelboard.patches.gboard.features.packagerename
 import com.akshaykadam.pixelboard.patches.shared.ResourcePatchContext
 import com.akshaykadam.pixelboard.patches.shared.resourcePatch
 import com.akshaykadam.pixelboard.patches.gboard.shared.ANDROID_NS
+import com.akshaykadam.pixelboard.patches.gboard.shared.GBOARD_CUSTOM_THEMES_ACTIVITY_CLASS
 import com.akshaykadam.pixelboard.patches.gboard.shared.GBOARD_PATCHES_SETTINGS_ACTIVITY_CLASS
 import com.akshaykadam.pixelboard.patches.gboard.shared.GBOARD_PATCHES_SETTINGS_PROVIDER_AUTHORITY_SUFFIX
 import com.akshaykadam.pixelboard.patches.gboard.shared.GBOARD_PATCHES_SETTINGS_PROVIDER_CLASS
@@ -547,13 +548,15 @@ private fun validateSettingsIdentity(
         val matchingIntents = document.getElementsByTagName("*")
             .elements()
             .filter { element ->
-                element.localElementName() == "intent" &&
-                    element.androidAttribute("targetClass")?.value ==
-                    GBOARD_PATCHES_SETTINGS_ACTIVITY_CLASS
+                val targetClass = element.androidAttribute("targetClass")?.value
+                element.localElementName() == "intent" && (
+                    targetClass == GBOARD_PATCHES_SETTINGS_ACTIVITY_CLASS ||
+                        targetClass == GBOARD_CUSTOM_THEMES_ACTIVITY_CLASS
+                    )
             }
             .toList()
-        check(matchingIntents.size <= 2) {
-            "Expected at most two Gboard patches settings intents, found ${matchingIntents.size}"
+        check(matchingIntents.size <= 4) {
+            "Expected at most four Gboard patches settings intents, found ${matchingIntents.size}"
         }
         matchingIntents.map { intent ->
             val targetPackage = intent.androidAttribute("targetPackage")
@@ -567,16 +570,16 @@ private fun validateSettingsIdentity(
     }
 
     val hasProvider = providerAuthority != null
+    val expectedIntentCount = targetPackagesByDocument.firstOrNull()?.size ?: 0
     val hasAllSettingsIntents =
-        settingsDocuments.isNotEmpty() && targetPackagesByDocument.all { it.size == 2 }
+        expectedIntentCount in 1..4 && targetPackagesByDocument.all { it.size == expectedIntentCount }
     val hasAnySettingsIntent = targetPackagesByDocument.any { it.isNotEmpty() }
     check(
         (!hasProvider && !hasAnySettingsIntent) ||
             (hasProvider && hasAllSettingsIntents),
     ) {
         "Partial Gboard patches settings identity: provider=$hasProvider, " +
-            "settingsIntents=${targetPackagesByDocument.sumOf { it.size }}/" +
-            (settingsDocuments.size * 2)
+            "settingsIntents=${targetPackagesByDocument.map { it.size }}"
     }
 
     return SettingsIdentity(

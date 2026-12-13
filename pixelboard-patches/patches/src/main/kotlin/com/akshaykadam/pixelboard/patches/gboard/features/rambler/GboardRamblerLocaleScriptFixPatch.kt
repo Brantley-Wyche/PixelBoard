@@ -41,6 +41,8 @@ private val s3RequestMutatorTarget = GboardMethodTarget(
     returnType = "V",
 )
 
+private val s3RequestMutatorTarget18610 = GboardMethodTarget("Loaw;", "a", listOf("Ladrd;"), "V")
+
 internal val gboardRamblerLocaleScriptFixPatch = bytecodePatch(
     description = "Ensure Indic transliteration keyboards (e.g. Marathi mr-Latn-IN) output native script instead of Romanized text during Rambler voice dictation.",
 ) {
@@ -50,22 +52,34 @@ internal val gboardRamblerLocaleScriptFixPatch = bytecodePatch(
     execute {
         findVoiceImeSessionParamsMethod()?.patchVoiceImeSessionParams(this)
         findJetsonLiteHinglishRuleMethods().forEach { it.patchHinglishOverrideRule() }
-        findMutableMethodOrNull(s3RequestMutatorTarget)?.patchS3PrimaryLanguage()
+        findMutableMethodOrNull(s3RequestMutatorTarget)?.patchS3PrimaryLanguage(
+            "Lkmy;", "Lrzf;", "Lzxh;->h(Lrzf;)Laalx;",
+        )
+        findMutableMethodOrNull(s3RequestMutatorTarget18610)?.patchS3PrimaryLanguage(
+            "Loaa;", "Lvma;", "Ladfo;->h(Lvma;)Ladyu;",
+        )
+        findMutableMethodOrNull(GboardMethodTarget("Lkup;", "a", listOf("Laaxb;"), "V"))?.patchS3PrimaryLanguage(
+            "Lktt;", "Lskw;", "Laakf;->h(Lskw;)Labjc;",
+        )
     }
 }
 
-private fun MutableMethod.patchS3PrimaryLanguage() {
+private fun MutableMethod.patchS3PrimaryLanguage(
+    sessionType: String,
+    languageType: String,
+    serializeLocale: String,
+) {
     val instructions = implementation?.instructions ?: return
     val call = RuntimeCallId.RAMBLER_VOICE_SCRIPT_QUALIFY_S3_PRIMARY
     if (instructions.any { it.isMethodReference(RuntimeAbiCatalog.abi(call).reference) }) return
 
-    val primaryIndex = instructions.indexOfFirst { it.isFieldReference("Lkmy;->b:Lrzf;") }
-    val primary = instructions.getOrNull(primaryIndex) as? TwoRegisterInstruction ?: return
-    val serializeLocale = "Lzxh;->h(Lrzf;)Laalx;"
-    val encodeIndex = (primaryIndex + 1 until instructions.size).firstOrNull {
-        instructions[it].isMethodReference(serializeLocale)
-    } ?: return
-    val tagRegister = instructions[encodeIndex].invokeRegisters(serializeLocale)?.singleOrNull() ?: return
+    val encodeIndex = instructions.indexOfFirst { it.isMethodReference(serializeLocale) }
+    val encoder = instructions.getOrNull(encodeIndex) ?: return
+    val tagRegister = encoder.invokeRegisters(serializeLocale)?.singleOrNull() ?: return
+    val primary = instructions.subList(0, encodeIndex).lastOrNull {
+        it.isFieldReference("$sessionType->b:$languageType") &&
+            (it as? TwoRegisterInstruction)?.registerA == tagRegister
+    } as? TwoRegisterInstruction ?: return
     val result = instructions.getOrNull(encodeIndex + 1) as? OneRegisterInstruction ?: return
     if (!result.isOpcode("MOVE_RESULT_OBJECT") || result.registerA > 15 ||
         primary.registerB > 15 || tagRegister != primary.registerA || result.registerA == tagRegister
@@ -74,13 +88,13 @@ private fun MutableMethod.patchS3PrimaryLanguage() {
     // Replace the existing branch target so every primary-locale path reaches the hook.
     val tag = "v$tagRegister"
     val temporary = "v${result.registerA}"
-    replaceInstruction(encodeIndex, "iget-boolean $temporary, v${primary.registerB}, Lkmy;->n:Z")
+    replaceInstruction(encodeIndex, "iget-boolean $temporary, v${primary.registerB}, $sessionType->n:Z")
     addInstructions(
         encodeIndex + 1,
         """
             ${RuntimeCallEmitter.invoke(call, "$tag, $temporary")}
             move-result-object $tag
-            check-cast $tag, Lrzf;
+            check-cast $tag, $languageType
             invoke-static {$tag}, $serializeLocale
         """.trimIndent(),
     )
