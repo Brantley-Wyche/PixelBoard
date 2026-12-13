@@ -42,7 +42,7 @@ export PYTHONUTF8=1
 [[ -x "$JAVA_HOME/bin/java" ]] || { echo "❌ Java 21 not found under $TOOLS (set JAVA21_HOME)"; exit 1; }
 [[ -f "$INPUT_APK" ]] || { echo "❌ Stock Gboard bundle not found: $INPUT_APK"; exit 1; }
 [[ -f "$KEYSTORE_PATH" ]] || {
-    echo "❌ $KEYSTORE_PATH missing. Convert tools/morphe-data/imported.keystore (see docs/fork.md)."
+    echo "❌ $KEYSTORE_PATH missing. Copy it from $TOOLS/keys/pixelboard-07E18F42.p12 (see docs/fork.md)."
     exit 1
 }
 
@@ -69,8 +69,9 @@ java -jar tools/patcher.jar patch \
     -o=output/PixelBoard.apk \
     -r=output/patching-result.json \
     "$INPUT_APK"
-# patcher.jar re-saves its tracked data keystore and result file on every run.
-git checkout -- tools/morphe-data output/patching-result.json 2>/dev/null || true
+# patcher.jar rewrites the tracked result file on every run. (Its tools/morphe-data
+# folder is untracked since PixelBoard 1.4.1, so there is nothing to restore there.)
+git checkout -- output/patching-result.json 2>/dev/null || true
 rm -f output/*-merged.apk
 
 # The sanitizer compares XML entries against the stock base APK, not the bundle.

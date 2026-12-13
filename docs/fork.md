@@ -13,18 +13,24 @@ Akshayykadam/PixelBoard. The design is in
   split). The 18.5.3 bundle used up to PixelBoard 1.3.3 is kept next to it.
 - GitHub CLI login with `read:packages`:
   `gh auth refresh -h github.com -s read:packages`
-- Signing key converted from the shared PixelBoard key (same certificate as
-  the official 1.3.x APKs, `07E18F42…`), so builds install as updates:
+- Signing key: the old shared PixelBoard key (certificate `07E18F42…`, used by
+  the official APKs up to 1.4.0), so fork builds install as updates over the
+  PixelBoard already on the phone. `build-fork.sh` reads it from
+  `tools/patcher-data/pixelboard.keystore` (PKCS12, alias and passwords
+  `pixelboard`, not tracked by git).
+
+  Upstream removed the key from the repo in 1.4.1 and signs official releases
+  with a new private key, so official APKs and fork builds can no longer update
+  each other. Backups of the key are in `%LOCALAPPDATA%\pixelboard-tools\keys\`;
+  to restore it:
 
   ```bash
-  keytool -importkeystore \
-      -srckeystore tools/morphe-data/imported.keystore -srcstoretype BKS \
-      -srcstorepass "" -srcalias pixelboard -srckeypass pixelboard \
-      -providerpath tools/patcher.jar \
-      -providerclass org.bouncycastle.jce.provider.BouncyCastleProvider \
-      -destkeystore tools/patcher-data/pixelboard.keystore -deststoretype PKCS12 \
-      -deststorepass pixelboard -destkeypass pixelboard -destalias pixelboard
+  cp "$LOCALAPPDATA/pixelboard-tools/keys/pixelboard-07E18F42.p12" tools/patcher-data/pixelboard.keystore
   ```
+
+  This key was public in the upstream repo, so anyone could sign an APK with it.
+  Moving the fork to a private key means one uninstall (losing PixelBoard's
+  settings and clipboard) and should be a deliberate decision.
 
 ## Build and install
 

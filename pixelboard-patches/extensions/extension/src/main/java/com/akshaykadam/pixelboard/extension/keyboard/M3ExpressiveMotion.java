@@ -56,6 +56,7 @@ public final class M3ExpressiveMotion {
 
     /** Press-in is a quick tactile ease, not a spring, so a tap feels instant. */
     public static final long DURATION_PRESS_IN_MS = 50L;
+    public static final long DURATION_BOUNCE_PRESS_IN_MS = 65L;
     public static final long DURATION_SUNBURST_PRESS_MS = 110L;
 
     public static final long DURATION_FAST_SPATIAL_MS =
@@ -75,6 +76,20 @@ public final class M3ExpressiveMotion {
     public static final long DURATION_TOOLBAR_POP_MS =
             settleMillis(TOOLBAR_POP_DAMPING, TOOLBAR_POP_STIFFNESS);
 
+    /**
+     * Key-bounce springs (the "Key bounce" setting): upstream's bouncier damping
+     * ratios on the same stiffness as the matching spatial springs, so turning
+     * bounce on keeps the timing family and only adds overshoot.
+     */
+    static final float BOUNCE_FAST_SPATIAL_DAMPING = 0.58f;
+    static final float BOUNCE_FAST_SPATIAL_STIFFNESS = FAST_SPATIAL_STIFFNESS;
+    static final float BOUNCE_DEFAULT_SPATIAL_DAMPING = 0.65f;
+    static final float BOUNCE_DEFAULT_SPATIAL_STIFFNESS = DEFAULT_SPATIAL_STIFFNESS;
+    public static final long DURATION_BOUNCE_FAST_SPATIAL_MS =
+            settleMillis(BOUNCE_FAST_SPATIAL_DAMPING, BOUNCE_FAST_SPATIAL_STIFFNESS);
+    public static final long DURATION_BOUNCE_DEFAULT_SPATIAL_MS =
+            settleMillis(BOUNCE_DEFAULT_SPATIAL_DAMPING, BOUNCE_DEFAULT_SPATIAL_STIFFNESS);
+
     private static final TimeInterpolator SPATIAL_FAST =
             new SpringInterpolator(FAST_SPATIAL_DAMPING, FAST_SPATIAL_STIFFNESS);
     private static final TimeInterpolator SPATIAL_DEFAULT =
@@ -91,6 +106,10 @@ public final class M3ExpressiveMotion {
             new SpringInterpolator(VOICE_SETTLE_DAMPING, VOICE_SETTLE_STIFFNESS);
     private static final TimeInterpolator TOOLBAR_POP =
             new SpringInterpolator(TOOLBAR_POP_DAMPING, TOOLBAR_POP_STIFFNESS);
+    private static final TimeInterpolator BOUNCE_FAST =
+            new SpringInterpolator(BOUNCE_FAST_SPATIAL_DAMPING, BOUNCE_FAST_SPATIAL_STIFFNESS);
+    private static final TimeInterpolator BOUNCE_DEFAULT =
+            new SpringInterpolator(BOUNCE_DEFAULT_SPATIAL_DAMPING, BOUNCE_DEFAULT_SPATIAL_STIFFNESS);
     private static final TimeInterpolator PRESS_IN = Build.VERSION.SDK_INT >= 21
             ? new PathInterpolator(0.2f, 0f, 0f, 1f)
             : new DecelerateInterpolator(1.5f);
@@ -111,6 +130,14 @@ public final class M3ExpressiveMotion {
     /** Larger, calmer movements the eye follows, such as toolbar rows gliding. */
     public static TimeInterpolator spatialSlow() {
         return SPATIAL_SLOW;
+    }
+
+    public static TimeInterpolator bounceFast() {
+        return BOUNCE_FAST;
+    }
+
+    public static TimeInterpolator bounceDefault() {
+        return BOUNCE_DEFAULT;
     }
 
     public static TimeInterpolator pressIn() {
