@@ -793,6 +793,174 @@ public final class GboardRamblerDictationRuntimeTest {
         Assert.assertEquals("\n\nKind regards", diff.e);
     }
 
+    public static class FakeOperator {
+        private final FakeSurroundingText liveSurrounding;
+
+        FakeOperator(FakeSurroundingText liveSurrounding) {
+            this.liveSurrounding = liveSurrounding;
+        }
+
+        public FakeSurroundingText m(int before, int after, int flags) {
+            return liveSurrounding;
+        }
+    }
+
+    public static class FakeExtensionWithOperator extends FakeExtension {
+        private final FakeOperator operator;
+
+        FakeExtensionWithOperator(
+                String staleBefore,
+                String liveBefore,
+                String liveAfter,
+                String packageName) {
+            super(staleBefore, "", "", packageName);
+            this.operator = new FakeOperator(new FakeSurroundingText(liveBefore, "", liveAfter));
+        }
+
+        public FakeOperator v() {
+            return operator;
+        }
+    }
+
+    @Test
+    public void chromeSecondSentenceWithSuffixEchoRewritesToPureAppendWithoutDuplication() {
+        String existing = "First sentence.";
+        FakeExtension ext = new FakeExtension(existing, "", "", "com.android.chrome");
+
+        FakeAction action = new FakeAction();
+        action.b = 0x10;
+        action.c = 0;
+        action.d = "Second sentence.";
+
+        // Server lost cursor position and duplicated existing sentence into both diff.c and diff.e
+        FakeDiff diff = new FakeDiff();
+        diff.c = "First sentence. Second sentence. ";
+        diff.d = "";
+        diff.e = existing;
+        action.e = diff;
+
+        FakeSpan span = new FakeSpan();
+        span.c = "First sentence. Second sentence.";
+        span.j = action;
+
+        FakeProto proto = new FakeProto();
+        proto.b = Collections.singletonList(span);
+
+        GboardRamblerDictationRuntime.filterVoiceText(ext, proto);
+
+        Assert.assertNotNull(action.e);
+        Assert.assertEquals("First sentence. Second sentence.", diff.c);
+        Assert.assertEquals("", diff.d);
+        Assert.assertEquals("", diff.e);
+        Assert.assertEquals(0x10, action.b & 0x10);
+        Assert.assertEquals(0, action.c);
+        Assert.assertEquals("Second sentence.", span.c);
+    }
+
+    @Test
+    public void chromeNormalDictationWithPunctuationChangedEchoDoesNotDuplicateFirstSentence() {
+        String existing = "First sentence";
+        FakeExtension ext = new FakeExtension(existing, "", "", "com.android.chrome");
+
+        FakeAction action = new FakeAction();
+        action.b = 0x10;
+        action.c = 0;
+        action.d = "First sentence. Second sentence.";
+
+        FakeDiff diff = new FakeDiff();
+        diff.c = "First sentence. Second sentence.";
+        diff.d = "";
+        diff.e = "";
+        action.e = diff;
+
+        FakeSpan span = new FakeSpan();
+        span.c = "First sentence. Second sentence.";
+        span.j = action;
+
+        FakeProto proto = new FakeProto();
+        proto.b = Collections.singletonList(span);
+
+        GboardRamblerDictationRuntime.filterVoiceText(ext, proto);
+
+        Assert.assertNotNull(action.e);
+        Assert.assertEquals("First sentence Second sentence.", diff.c);
+        Assert.assertEquals("", diff.d);
+        Assert.assertEquals("", diff.e);
+        Assert.assertEquals("Second sentence.", span.c);
+    }
+
+    @Test
+    public void chromePreservesExplicitVoiceRewriteCommand() {
+        FakeExtension ext = new FakeExtension("hello world", "", "", "com.android.chrome");
+
+        FakeAction action = new FakeAction();
+        action.b = 0x10;
+        action.c = 3;
+        action.d = "make it all caps";
+
+        FakeDiff diff = new FakeDiff();
+        diff.c = "";
+        diff.d = "hello world";
+        diff.e = "";
+        action.e = diff;
+
+        FakeSpan span = new FakeSpan();
+        span.c = "HELLO WORLD";
+        span.j = action;
+
+        FakeProto proto = new FakeProto();
+        proto.b = Collections.singletonList(span);
+
+        GboardRamblerDictationRuntime.filterVoiceText(ext, proto);
+
+        Assert.assertEquals(3, action.c);
+        Assert.assertEquals("HELLO WORLD", span.c);
+        Assert.assertEquals("hello world", diff.d);
+    }
+
+    @Test
+    public void prefersLiveOperatorSurroundingOverStaleFieldSnapshot() {
+        FakeExtensionWithOperator ext = new FakeExtensionWithOperator(
+                "", "First sentence.", "", "com.android.chrome");
+
+        FakeAction action = new FakeAction();
+        action.c = 0;
+        action.d = "Second sentence.";
+        action.e = null;
+
+        FakeSpan span = new FakeSpan();
+        span.c = "Second sentence.";
+        span.j = action;
+
+        FakeProto proto = new FakeProto();
+        proto.b = Collections.singletonList(span);
+
+        GboardRamblerDictationRuntime.filterVoiceText(ext, proto);
+
+        Assert.assertNotNull(action.e);
+        Assert.assertEquals("First sentence. Second sentence.", action.e.c);
+        Assert.assertEquals("", action.e.d);
+        Assert.assertEquals("", action.e.e);
+        Assert.assertEquals("Second sentence.", span.c);
+    }
+
+    @Test
+    public void stripsEchoedBeforePrefixAcrossPunctuationAndCaseBoundaries() {
+        Assert.assertEquals("Second sentence.",
+                GboardRamblerDictationRuntime.stripExistingBeforePrefix(
+                        "First sentence. Second sentence.", "First sentence"));
+        Assert.assertEquals("second sentence.",
+                GboardRamblerDictationRuntime.stripExistingBeforePrefix(
+                        "First sentence, second sentence.", "First sentence."));
+        Assert.assertEquals("Second sentence.",
+                GboardRamblerDictationRuntime.stripExistingBeforePrefix(
+                        "first sentence. Second sentence.", "First sentence."));
+        Assert.assertEquals("there is more",
+                GboardRamblerDictationRuntime.stripExistingBeforePrefix("there is more", "the"));
+        Assert.assertEquals("can't wait",
+                GboardRamblerDictationRuntime.stripExistingBeforePrefix("can't wait", "can"));
+    }
+
     @Test
     public void handlesNullOrMalformedGracefully() {
         GboardRamblerDictationRuntime.filterVoiceText(null);
