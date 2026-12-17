@@ -374,7 +374,8 @@ public final class GboardExpressiveLookRuntime {
             }
             targets.onPreDraw();
             boolean resized = maybeSmoothOneHandedResize(root, view, targets.toolbarHolder.get());
-            if (!resized && !isInsideToolbarHolder(view, targets.toolbarHolder.get())) {
+            if (!resized && !isInsideToolbarHolder(view, targets.toolbarHolder.get())
+                    && !GboardKeyboardAppearanceRuntime.isInvertedFeaturesMenuOpen(view)) {
                 animateKeyboardEntranceIfNew(view);
             }
             logIfChanged("[expressive] menu=" + (targets.menuKey.get() != null)
