@@ -157,6 +157,7 @@ private fun applyPatchesSettingsPatch(includeUpdater: Boolean) = with(context) {
     }
 
     val settingsStringValues = document("res/values/strings.xml").use { stringsDocument ->
+        enableSimplifiedExpressionKeyboard(stringsDocument)
         readGboardSettingsStringValues(stringsDocument)
     }
     document("AndroidManifest.xml").use { manifestDocument ->
@@ -411,6 +412,14 @@ internal fun readGboardSettingsStringValues(stringsDocument: Document): Map<Stri
         string.getAttribute("name") to string.textContent.trim()
     }
 
+internal fun enableSimplifiedExpressionKeyboard(stringsDocument: Document) {
+    stringsDocument.documentElement.childElements("string").forEach { string ->
+        if (string.textContent.trim() == "enable_simplified_expression_keyboard=false") {
+            string.textContent = "enable_simplified_expression_keyboard=true"
+        }
+    }
+}
+
 private fun resolveGboardSettingsKey(
     value: String?,
     stringValues: Map<String, String>,
@@ -435,7 +444,9 @@ internal fun applyPixelboardBranding(
     val launcherActivity = application.childElements("activity").firstOrNull {
         it.androidAttribute("name") == "com.google.android.libraries.inputmethod.launcher.LauncherActivity"
     }
-    launcherActivity?.setAndroidAttribute("enabled", "true")
+    // Android can show an App info icon when a manifest-enabled launcher activity is disabled.
+    // PixelBoard enables the activity at runtime according to the saved preference.
+    launcherActivity?.setAndroidAttribute("enabled", "false")
 
     val settingsActivity = application.childElements("activity").firstOrNull {
         it.androidAttribute("name") == GBOARD_SETTINGS_ACTIVITY_CLASS

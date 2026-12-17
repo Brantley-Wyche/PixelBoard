@@ -26,6 +26,7 @@ public final class GboardExpressiveLookSettings {
     public static final boolean DEFAULT_ENABLED = true;
     public static final String PREF_KEY_KEY_BOUNCE_ENABLED = "expressive_key_bounce_enabled";
     public static final boolean DEFAULT_KEY_BOUNCE_ENABLED = true;
+    public static final String PREF_KEY_INVERT_TOP_CORNERS = "invert_top_corners";
 
     public static final String PREF_KEY_LAYOUT_TRANSITION = "expressive_layout_transition";
     public static final String DEFAULT_LAYOUT_TRANSITION = "wave_scale";
