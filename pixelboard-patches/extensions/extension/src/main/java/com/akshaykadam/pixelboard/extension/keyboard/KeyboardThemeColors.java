@@ -177,9 +177,13 @@ public final class KeyboardThemeColors {
     }
 
     /**
-     * Samples the dominant fill color at the center of {@code drawable} without
-     * leaving mutated bounds behind. Returns {@code 0} for transparent or
-     * PixelBoard-owned drawables.
+     * Samples the dominant fill color at the center of {@code drawable}. Returns
+     * {@code 0} for transparent or PixelBoard-owned drawables.
+     *
+     * <p>This runs before every frame, so it must not cause another one. The
+     * drawable is therefore drawn at its own bounds into a scaled canvas and not
+     * resized: Gboard's keycaps rebuild their shape on the draw after a resize,
+     * which invalidates the key and would redraw the keyboard forever.
      */
     public static int sampleDrawableColor(Drawable drawable, int backdropColor) {
         if (drawable == null || drawable instanceof ModOwnedDrawable) {
@@ -193,11 +197,24 @@ public final class KeyboardThemeColors {
             return composite(c, backdropColor);
         }
         Rect prevBounds = new Rect(drawable.getBounds());
+        Drawable.Callback host = drawable.getCallback();
         try {
+            drawable.setCallback(null);
             SampleSurface surface = SAMPLE_SURFACE.get();
             surface.bitmap.eraseColor(Color.TRANSPARENT);
-            drawable.setBounds(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
-            drawable.draw(surface.canvas);
+            int checkpoint = surface.canvas.save();
+            try {
+                if (prevBounds.isEmpty()) {
+                    drawable.setBounds(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+                } else {
+                    surface.canvas.scale(SAMPLE_SIZE / (float) prevBounds.width(),
+                            SAMPLE_SIZE / (float) prevBounds.height());
+                    surface.canvas.translate(-prevBounds.left, -prevBounds.top);
+                }
+                drawable.draw(surface.canvas);
+            } finally {
+                surface.canvas.restoreToCount(checkpoint);
+            }
 
             int center = surface.bitmap.getPixel(SAMPLE_SIZE / 2, SAMPLE_SIZE / 2);
             int pixel = alpha(center) >= MIN_TRANSLUCENT_ALPHA
@@ -213,6 +230,8 @@ public final class KeyboardThemeColors {
             try {
                 drawable.setBounds(prevBounds);
             } catch (Throwable ignored) {
+            } finally {
+                drawable.setCallback(host);
             }
         }
     }
