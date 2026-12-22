@@ -294,7 +294,7 @@ public final class GboardTranslateClipboardRuntime {
 
             int inset = dp(context, 8);
             int height = dp(context, 116);
-            int width = Math.max(dp(context, 180), anchor.getWidth() - inset * 2);
+            int width = popupWidth(anchor.getWidth(), anchor.getScaleX(), inset, dp(context, 180));
             popup = new PopupWindow(panel, width, height, false);
             popup.setBackgroundDrawable(background);
             popup.setElevation(dp(context, 6));
@@ -347,6 +347,11 @@ public final class GboardTranslateClipboardRuntime {
                 insertButton = null;
             }
         }
+    }
+
+    /** Gboard scales the toolbar down in one-handed mode, so its layout width is too wide. */
+    static int popupWidth(int anchorWidth, float anchorScale, int inset, int minWidth) {
+        return Math.max(minWidth, Math.round(anchorWidth * anchorScale) - inset * 2);
     }
 
     private static Button button(EditText field, int title, int color) {

@@ -52,6 +52,16 @@ public final class GboardTranslateClipboardRuntimeTest {
     }
 
     @Test
+    public void previewFitsTheKeyboardColumnInOneHandedMode() {
+        // Gboard lays the toolbar out at 1139px and scales it into a 1019px column.
+        assertEquals(1019 - 2 * 28,
+                GboardTranslateClipboardRuntime.popupWidth(1139, 1019f / 1139f, 28, 630));
+        assertEquals(1272 - 2 * 28,
+                GboardTranslateClipboardRuntime.popupWidth(1272, 1f, 28, 630));
+        assertEquals(630, GboardTranslateClipboardRuntime.popupWidth(400, 1f, 28, 630));
+    }
+
+    @Test
     public void leavesStockTranslationAloneOutsideClipboardMode() {
         Object stock = new Object();
         assertSame(stock, GboardTranslateClipboardRuntime.previewReceiver(stock, "example"));
