@@ -416,105 +416,78 @@ public final class GboardExpressiveLookRuntime {
 
     // ---- Keyboard / panel & one-handed resize animations -------------------
 
-    private static boolean maybeSmoothOneHandedResize(
+    static boolean maybeSmoothOneHandedResize(
             View root, View keyboardView, View toolbarHolder) {
-        View surface = findResizeSurface(root, keyboardView, toolbarHolder);
-        if (surface == null || !surface.isAttachedToWindow()
-                || surface.getWidth() == 0 || surface.getHeight() == 0) {
+        View surface = findResizeSurface(keyboardView, toolbarHolder);
+        if (surface == null) {
             return false;
         }
-        int[] rect = boundsInRoot(surface, root);
-        int width = rect[2] - rect[0];
-        int height = rect[3] - rect[1];
-        if (width <= 0 || height <= 0) {
-            return false;
-        }
-        long now = android.os.SystemClock.uptimeMillis();
-        long[] previous = lastSurfaceBoundsByRoot.get(root);
-        lastSurfaceBoundsByRoot.put(root,
-                new long[] {rect[0], rect[1], rect[2], rect[3], now});
-
         if (!Boolean.TRUE.equals(trackedResizeSurfaces.get(surface))) {
             trackedResizeSurfaces.put(surface, Boolean.TRUE);
             surface.addOnLayoutChangeListener((v, left, top, right, bottom,
                     oldLeft, oldTop, oldRight, oldBottom) -> {
                 try {
-                    int oldW = oldRight - oldLeft;
-                    int newW = right - left;
-                    int oldH = oldBottom - oldTop;
-                    int newH = bottom - top;
-                    if (oldW <= 0 || newW <= 0 || oldH <= 0 || newH <= 0) {
-                        return;
-                    }
-                    int threshold = dp(v, ONE_HANDED_RESIZE_THRESHOLD_DP);
-                    if (Math.abs(newW - oldW) >= threshold
-                            || Math.abs(left - oldLeft) >= threshold) {
-                        View currentRoot = v.getRootView();
-                        int[] newBounds = boundsInRoot(v, currentRoot);
-                        long stamp = android.os.SystemClock.uptimeMillis();
-                        lastSurfaceBoundsByRoot.put(currentRoot,
-                                new long[] {newBounds[0], newBounds[1], newBounds[2], newBounds[3], stamp});
-                        playResizeMorph(v, oldLeft, oldTop, oldRight, oldBottom,
-                                left, top, right, bottom);
-                    }
+                    smoothResizeSince(v, v.getRootView(), Long.MAX_VALUE);
                 } catch (Throwable throwable) {
                     Log.w(TAG, "[expressive] layout resize morph failed", throwable);
                 }
             });
         }
-
-        if (previous != null && now - previous[4] <= ONE_HANDED_SWAP_WINDOW_MS) {
-            int oldLeft = (int) previous[0];
-            int oldTop = (int) previous[1];
-            int oldRight = (int) previous[2];
-            int oldBottom = (int) previous[3];
-            int threshold = dp(surface, ONE_HANDED_RESIZE_THRESHOLD_DP);
-            if (Math.abs(width - (oldRight - oldLeft)) >= threshold
-                    || Math.abs(rect[0] - oldLeft) >= threshold) {
-                M3ExpressiveKeyTransitions.cancelForKeyboard(keyboardView);
-                activeKeyboardViews.put(keyboardView, Boolean.TRUE);
-                playResizeMorph(surface, oldLeft, oldTop, oldRight, oldBottom,
-                        rect[0], rect[1], rect[2], rect[3]);
-                return true;
-            }
+        if (smoothResizeSince(surface, root, ONE_HANDED_SWAP_WINDOW_MS)) {
+            M3ExpressiveKeyTransitions.cancelForKeyboard(keyboardView);
+            activeKeyboardViews.put(keyboardView, Boolean.TRUE);
+            return true;
         }
         return false;
     }
 
-    private static View findResizeSurface(View root, View keyboardView, View toolbarHolder) {
-        if (keyboardView == null || root == null) {
+    /**
+     * Records where {@code surface} is now and, if it was somewhere clearly
+     * different at most {@code maxAgeMs} ago, animates it from there.
+     */
+    private static boolean smoothResizeSince(View surface, View root, long maxAgeMs) {
+        if (!surface.isAttachedToWindow() || !surface.isShown()
+                || surface.getWidth() == 0 || surface.getHeight() == 0) {
+            return false;
+        }
+        int[] bounds = boundsInRoot(surface, root);
+        long now = android.os.SystemClock.uptimeMillis();
+        long[] previous = lastSurfaceBoundsByRoot.put(root, new long[] {
+                bounds[0], bounds[1], bounds[2], bounds[3], now, root.getWidth()});
+        // A new window width is a rotation or fold, not a keyboard mode switch.
+        if (previous == null || previous[5] != root.getWidth() || now - previous[4] > maxAgeMs) {
+            return false;
+        }
+        int threshold = dp(surface, ONE_HANDED_RESIZE_THRESHOLD_DP);
+        long widthChange = (bounds[2] - bounds[0]) - (previous[2] - previous[0]);
+        if (Math.abs(widthChange) < threshold && Math.abs(bounds[0] - previous[0]) < threshold) {
+            return false;
+        }
+        playResizeMorph(surface,
+                (int) previous[0], (int) previous[1], (int) previous[2], (int) previous[3],
+                bounds[0], bounds[1], bounds[2], bounds[3]);
+        return true;
+    }
+
+    /**
+     * The view holding both the toolbar and the keys (Gboard's {@code KeyboardHolder}).
+     * Gboard sizes it with layout params only. The views inside it must not be animated:
+     * one-handed mode lays the keys out at full width and scales them down to fit, once
+     * per mode switch, so resetting that scale leaves keys past the edge of the screen.
+     */
+    static View findResizeSurface(View keyboardView, View toolbarHolder) {
+        if (keyboardView == null || toolbarHolder == null
+                || !(toolbarHolder.getParent() instanceof View)) {
             return null;
         }
-        if (keyboardView == root) {
-            return null;
-        }
-        View candidate = keyboardView;
-        while (candidate.getParent() instanceof View) {
-            View parent = (View) candidate.getParent();
-            if (parent == root) {
-                break;
-            }
-            if (toolbarHolder != null && isShownInside(toolbarHolder, parent)) {
-                int tol = dp(candidate, 8);
-                if (Math.abs(parent.getWidth() - candidate.getWidth()) <= tol) {
-                    candidate = parent;
-                    continue;
-                }
-                // Parent wraps both toolbar and body at the keyboard column width when compact.
-                if (parent.getWidth() < root.getWidth() - tol) {
-                    candidate = parent;
-                    continue;
-                }
-                break;
-            }
-            int tol = dp(candidate, 6);
-            if (Math.abs(parent.getWidth() - candidate.getWidth()) <= tol) {
-                candidate = parent;
-            } else {
-                break;
+        View holder = (View) toolbarHolder.getParent();
+        for (Object parent = keyboardView.getParent(); parent instanceof View;
+                parent = ((View) parent).getParent()) {
+            if (parent == holder) {
+                return holder;
             }
         }
-        return candidate;
+        return null;
     }
 
     private static int[] boundsInRoot(View view, View root) {
@@ -549,7 +522,13 @@ public final class GboardExpressiveLookRuntime {
         }
         int newW = newRight - newLeft;
         int newH = newBottom - newTop;
+        // Ends a morph that is still running, which puts the view back at rest.
         target.animate().cancel();
+        if (!canSlideKeyboardEntrance(target.getScaleX(), target.getScaleY(),
+                target.getTranslationX(), target.getTranslationY())) {
+            // Gboard is transforming this view itself; its transform has to survive.
+            return;
+        }
         target.setPivotX(newW * 0.5f);
         target.setPivotY(newH * 0.5f);
         target.setScaleX(start[0]);
@@ -581,6 +560,8 @@ public final class GboardExpressiveLookRuntime {
         if (target == null) {
             return;
         }
+        // The listener would otherwise stay on the view and reset later animations too.
+        target.animate().setListener(null);
         target.setScaleX(1.0f);
         target.setScaleY(1.0f);
         target.setTranslationX(0f);
